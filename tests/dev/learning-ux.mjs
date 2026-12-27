@@ -46,7 +46,7 @@ try {
     root = resolve('dist');
     await page.evaluate(async()=>{await (await navigator.serviceWorker.ready).update()});
     await page.locator("#snackbar button").click();
-    await page.waitForSelector('.duet-home');
+    await page.waitForSelector('.drawers');
     assert.ok(await page.evaluate(async()=>!!(await caches.match('./js/classical-session.js'))));
     assert.ok(await page.evaluate(async()=>!!(await caches.match('./icons/icon-b-192.png'))));
     assert.equal(await page.evaluate(()=>window.__gsf.progress.notes.w64.level),3);

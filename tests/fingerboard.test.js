@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { computeFingerboardGeometry } from '../js/fingerboard.js';
+import { boardAxes, computeFingerboardGeometry } from '../js/fingerboard.js';
 
 /** 4 品窗口（第一把位）：空弦 + 1–3 品。 */
 const FIRST_POSITION = [0, 1, 2, 3];
@@ -74,4 +74,26 @@ test('几何结果不随入参顺序变化', () => {
   assert.deepEqual(a.sorted, b.sorted);
   assert.equal(a.width, b.width);
   assert.equal(a.height, b.height);
+});
+
+test('横向坐标不变，竖向琴板居中、六弦在左、品位向下', () => {
+  for (const frets of [FIRST_POSITION, FULL_BOARD, [5,6,7,8]]) {
+    const g = computeFingerboardGeometry(frets);
+    assert.equal(g.hasOpen, frets.includes(0));
+    const horizontal = boardAxes(g, false);
+    for (const tight of [true,false]) {
+      const vertical = boardAxes(g, true, tight);
+      let last = -Infinity;
+      for (const fret of frets) {
+        const x = g.cellCenterX(fret);
+        const y = g.stringY(6);
+        assert.deepEqual(horizontal.point(x,y), {x,y});
+        const left = vertical.point(x,y);
+        const right = vertical.point(x,g.stringY(1));
+        assert.ok(left.x < right.x && left.y > last);
+        assert.equal(left.x + right.x, vertical.width);
+        last = left.y;
+      }
+    }
+  }
 });

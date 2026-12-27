@@ -147,7 +147,7 @@ export function renderStaff(container, pitch, options = {}) {
     note.addModifier(new vf.Accidental(pitch.accidental), 0);
   }
   if (state === 'correct') {
-    note.setStyle({ fillStyle: '#2f7d4f', strokeStyle: '#2f7d4f' });
+    note.setStyle({ fillStyle: '#38805a', strokeStyle: '#38805a' });
   } else if (state === 'wrong') {
     note.setStyle({ fillStyle: '#a94a4a', strokeStyle: '#a94a4a' });
   }

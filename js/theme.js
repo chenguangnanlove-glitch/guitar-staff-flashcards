@@ -4,7 +4,7 @@
  */
 
 export const COLOR_PRESETS = Object.freeze([
-  { name: '松绿', value: '#3d6b5c' },
+  { name: '松绿', value: '#417661' },
   { name: '靛蓝', value: '#4b5fa8' },
   { name: '青蓝', value: '#2f6f7e' },
   { name: '琥珀', value: '#8a5a1f' },
@@ -18,7 +18,7 @@ function clamp(value) {
 
 function parseHex(hex) {
   const value = /^#([0-9a-f]{6})$/i.exec(hex);
-  if (!value) return { r: 61, g: 107, b: 92 };
+  if (!value) return { r: 65, g: 118, b: 97 };
   const number = parseInt(value[1], 16);
   return {
     r: (number >> 16) & 255,
@@ -63,7 +63,7 @@ export function applyTheme(hex) {
   const onPrimary = whiteContrast >= blackContrast ? '#ffffff' : '#14201a';
   const primaryHex = toHex(primary);
   const container = mix(primary, white, 0.86);
-  const containerText = mix(primary, black, 0.7);
+  const containerText = primaryHex==='#417661' ? '#295547' : mix(primary, black, 0.7);
   const soft = mix(primary, white, 0.93);
   const outline = mix(primary, white, 0.58);
   const strong = mix(primary, black, 0.18);

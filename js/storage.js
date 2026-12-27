@@ -36,12 +36,14 @@ export const SETTINGS_VERSION = 2;
 export const DEFAULT_SETTINGS = Object.freeze({
   version: SETTINGS_VERSION,
   guided: false,
+  homeMode: 'single',
+  boardOrientation: 'horizontal',
   dailyGoal: 10,
   answerMode: 'solfege', // name | solfege | fretboard（v2 起默认唱名）
   display: 'both', // name | solfege | both
   accidentalStyle: 'sharp', // sharp | flat
   stringHint: 'auto', // auto | always | never
-  primaryColor: '#3d6b5c',
+  primaryColor: '#417661',
   unlockAll: false,
 });
 
@@ -117,6 +119,8 @@ export function normalizeSettings(raw) {
   return {
     version: SETTINGS_VERSION,
     guided: source.guided === true,
+    homeMode: source.homeMode==='duet'?'duet':'single',
+    boardOrientation: source.boardOrientation==='vertical'?'vertical':'horizontal',
     dailyGoal: [5, 10, 20].includes(Number(source.dailyGoal)) ? Number(source.dailyGoal) : 10,
     answerMode,
     display: DISPLAYS.has(source.display) ? source.display : DEFAULT_SETTINGS.display,
@@ -126,7 +130,7 @@ export function normalizeSettings(raw) {
     stringHint: STRING_HINTS.has(source.stringHint)
       ? source.stringHint
       : DEFAULT_SETTINGS.stringHint,
-    primaryColor: isHexColor(source.primaryColor)
+    primaryColor: isHexColor(source.primaryColor) && source.primaryColor.toLowerCase()!=='#3d6b5c'
       ? source.primaryColor.toLowerCase()
       : DEFAULT_SETTINGS.primaryColor,
     unlockAll: Boolean(source.unlockAll),

@@ -4,14 +4,14 @@
    ============================================================ */
 
 :root {
-  --primary: #3d6b5c;
+  --primary: #417661;
   --on-primary: #ffffff;
   --primary-container: #e2eee8;
   --on-primary-container: #27463b;
   --primary-soft: #eff6f2;
   --primary-outline: #a8c5b8;
-  --primary-strong: #31594c;
-  --primary-rgb: 61, 107, 92;
+  --primary-strong: #336a55;
+  --primary-rgb: 65, 118, 97;
 
   --bg: #f5f6f2;
   --surface: #ffffff;
@@ -19,12 +19,12 @@
   --surface-3: #e6eae4;
   --text: #1b1f1c;
   --text-muted: #5b645d;
-  --text-faint: #6e776f;
+  --text-faint: #59665f;
   --outline: #e2e6df;
   --outline-strong: #ced5cc;
 
-  --success: #2f7d4f;
-  --success-strong: #256640;
+  --success: #38805a;
+  --success-strong: #357653;
   --success-bg: #eaf5ed;
   --success-border: #c6e3cf;
   --error: #a94a4a;
@@ -527,10 +527,10 @@ body.practice-page {
 }
 
 body.forest-theme {
-  --primary: #23654e;
-  --primary-strong: #205440;
+  --primary: #417661;
+  --primary-strong: #336a55;
   --primary-container: #deeee6;
-  --primary-rgb: 35, 101, 78;
+  --primary-rgb: 65, 118, 97;
 }
 
 body.practice-page::before { display: none; }
@@ -1707,7 +1707,7 @@ body.quiz-page {
 
 .option.is-selected small {
   color: var(--on-primary-container);
-  opacity: 0.72;
+  opacity: 1;
 }
 
 .switch-row {
@@ -2163,28 +2163,28 @@ body.nav-hidden .snackbar.is-visible {
 }
 #guide[open] { margin:auto; border:none; width:min(100%,460px); max-width:none; max-height:none; background:#f8faf7; color:#142e25; font:16px Arial,'Noto Sans CJK SC'; height:100vh; height:100dvh; padding:var(--safe-top) 18px var(--safe-bottom); gap:8px; display:flex; flex-direction:column; justify-content:space-evenly; }
 #guide header, #guide section, #guide footer { flex-wrap:wrap; display:flex; align-items:center; }
-#guide header { gap:10px; color:#185640; font-weight:bold; font-size:15px; }
+#guide header { gap:10px; color:#336a55; font-weight:bold; font-size:15px; }
 #guide header img { border-radius:12px; width:38px; }
-#guide button { padding:0 8px; font:inherit; border:none; color:#155340; background:none; min-height:48px; font-weight:bold; }
+#guide button { padding:0 8px; font:inherit; border:none; color:#336a55; background:none; min-height:48px; font-weight:bold; }
 #guide header button { margin-left:auto; }
 #guide section { gap:6px; margin-top:8px; }
 #guide i { height:5px; border-radius:8px; flex:1; background:#dce9e1; }
-#guide i.done { background:#22664e; }
+#guide i.done { background:#417661; }
 #guide h2 { font-size:27px; margin:0 0 8px; }
 #guide p { margin:0; color:#476157; line-height:1.6; font-size:15px; }
 #guide article { background:white; border:1px solid #dbe9df; border-radius:26px; padding:10px; box-shadow:0 4px 0 #e7efe9; }
 #guide svg, #guide .keys { width:100%; display:block; aspect-ratio:300/264; }
 #guide .keys { display:flex; flex-wrap:wrap; align-content:center; gap:15px 3%; justify-content:center; }
-#guide .key { background:#dff1e9; border-radius:16px; width:22%; text-align:center; padding:9px 4px 5px; color:#17513e; font-weight:bold; font-size:20px; box-shadow:0 4px #bddacc; }
+#guide .key { background:#dff1e9; border-radius:16px; width:22%; text-align:center; padding:9px 4px 5px; color:#2b614e; font-weight:bold; font-size:20px; box-shadow:0 4px #bddacc; }
 #guide .key b { display:block; background:white; border-radius:12px; margin-top:6px; line-height:1.85; font-size:23px; }
-#guide .key[aria-pressed=true] { background:#17513e; color:white; box-shadow:0 4px #0f372b; transform:translateY(-4px); }
+#guide .key[aria-pressed=true] { background:#2b614e; color:white; box-shadow:0 4px #2a5647; transform:translateY(-4px); }
 #guide [aria-pressed=true] b { background:#ffcd6d; color:#173d30; }
-#guide footer { flex-wrap:wrap; justify-content:center; gap:6px; background:#e4f3ec; border-radius:18px; color:#155340; min-height:50px; font-weight:bold; }
+#guide footer { flex-wrap:wrap; justify-content:center; gap:6px; background:#e4f3ec; border-radius:18px; color:#336a55; min-height:50px; font-weight:bold; }
 #guide footer span { border-radius:20px; padding:7px 13px; }
-#guide span.active { background:#17513e; color:white; }
+#guide span.active { background:#2b614e; color:white; }
 #guide em { color:#ffd17b; font-style:normal; }
 #guide aside { text-align:center; font-size:14px; color:#446859; margin-top:15px; }
-#guide .go { background:#195c47; color:white; border-radius:28px; width:100%; min-height:54px; font-size:18px; }
+#guide .go { background:#417661; color:white; border-radius:28px; width:100%; min-height:54px; font-size:18px; }
 @media(max-height:660px){#guide[open] { padding-inline:14px; }
 #guide h2 { font-size:24px; }
 #guide aside { margin-top:8px; }
@@ -2195,7 +2195,7 @@ body.nav-hidden .snackbar.is-visible {
 #guide::backdrop { background: rgb(10 30 24 / 55%); }
 #guide .illustration { width: 100%; display: block; padding: 0; }
 #guide footer button { border-radius: 24px; padding-inline: 12px; }
-#guide footer button[aria-pressed=true] { color: white; background: #155340; }
+#guide footer button[aria-pressed=true] { color: white; background: #336a55; }
 #guide .go::after { content: '  ›' / ''; }
 #guide #skip { min-width: 48px; }
 #guide h2:focus { outline: none; }
@@ -2257,9 +2257,9 @@ body.nav-hidden .snackbar.is-visible {
 .quiz-screen .fingerboard-card { padding-block: calc(4px + var(--room) * .45); }
 .quiz-screen .fb-legend { display: none; }
 
-/* 古典进阶 */
+/* 双音调式 */
 .duet-panel, .duet-legend {
-  background: #dfeee7; color: #163e32; border-radius: 22px; padding: 18px;
+  background: #dfeee7; color: #295547; border-radius: 22px; padding: 18px;
   display: grid; gap: 12px; line-height: 1.55;
 }
 .duet-panel h3 { font-size: 22px; }
@@ -2278,7 +2278,7 @@ body.nav-hidden .snackbar.is-visible {
 .duet-ref small { line-height:1.5; color:var(--text-muted); }
 .duet-legend { font-size:15px; padding:12px; gap:6px; }
 .duet-legend b { display:inline-block; text-align:center; min-width:44px; background:#ffcf77; border-radius:18px; }
-.duet-legend p+p b { background:#195a47; color:white; }
+.duet-legend p+p b { background:#3c735e; color:white; }
 #duet-dialog { width:min(96vw,430px); max-height:94dvh; margin:auto; padding:14px; border:none; border-radius:22px; color:var(--text); background:var(--surface); }
 #duet-dialog::backdrop { background:rgb(15 40 30 / 50%); }
 .duet-play { gap:calc(4px + var(--room)*.75); max-width:420px; margin:auto; }
@@ -2293,3 +2293,44 @@ body.nav-hidden .snackbar.is-visible {
   .duet-legend { padding:8px; gap:4px; }
   .duet-play { max-width:330px; }
 }
+
+/* 首页练习抽屉 */
+.drawers { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.drawers button {
+  padding:13px 14px; border-radius:18px; border:1px solid #dbe4dc;
+  color:#34483e; background:white; text-align:left; min-width:0;
+}
+.drawers span { display:flex; align-items:center; justify-content:space-between; font-size:18px; font-weight:700; }
+.drawers i { display:flex; transform:rotate(90deg); }
+.drawers svg { width:20px; height:20px; }
+.drawers small { display:block; margin-top:5px; font-size:14px; }
+.drawers [aria-expanded=true],.orientation .option.is-selected {
+  color:#2b614e; background:#e1f1e9; border:1px solid #bddacd;
+}
+.drawers [aria-expanded=true] i { transform:rotate(-90deg); }
+.orientation .option-grid { grid-template-columns:repeat(2,1fr); }
+.orientation .option.is-selected::before { content:'✓ '; }
+.duet-home .duet-panel { background:none; padding:0; }
+.duet-home .duet-panel .btn {
+  background: white; color:#2b614e; border:1px solid #dce6df; border-radius:18px;
+  min-height:66px; padding:10px 12px; white-space:normal; gap:5px;
+}
+.duet-home .duet-panel small { font-size:13px; font-weight:500; }
+.duet-home .duet-panel button:disabled { color:#465b52; background:#eff5f1; }
+@media(max-width:359px){
+  .drawers button { padding:10px; }
+  .drawers span { font-size:16px; }
+  .drawers small { font-size:13px; }
+  .duet-home .duet-panel .btn { font-size:14px; }
+  .quiz-screen .fingerboard-card, #duet-board { margin-inline:-8px; }
+  .quiz-screen .fingerboard-card { padding-inline:0; }
+  .quiz-screen .fingerboard-card .fb-scroll, #duet-board .fb-scroll { padding-inline:0; }
+}
+.fb-vertical { overflow:hidden; }
+.fb-long { overflow-y:auto; max-height:clamp(212px,43dvh,440px); scrollbar-width:none; }
+.fb-long::-webkit-scrollbar { display:none; }
+.fb-pinned { position:sticky; top:0; display:block; width:100%; background:white; z-index:1; }
+.fb-long .fingerboard-svg { margin-top:-7.6%; }
+.fb-long .fb-hit { scroll-margin-top:36px; }
+.feedback__board .fb-long { max-height:176px; }
+.feedback__board .fb-long .fingerboard-svg { max-height:none; }

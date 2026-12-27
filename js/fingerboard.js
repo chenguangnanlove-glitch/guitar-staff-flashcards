@@ -39,6 +39,24 @@ function interactiveLayout(frets) {
   });
 }
 
+// 共用弦、品的实际数据，分别把弦轴和品轴映射到画布坐标。
+// 文字、点位和命中矩形均直接绘制，竖向不旋转 SVG。
+export function boardAxes(geometry, vertical, tight=false) {
+  const {width,height,boardLeft,boardRight,boardTop,boardBottom}=geometry;
+  const cross=boardBottom-boardTop+(tight?30:40);
+  const offset=22-boardLeft;
+  const point=(x,y)=>vertical ? {x:cross/2+(boardTop+boardBottom)/2-y,y:x+offset} : {x,y};
+  function rect(x,y,w,h) {
+    return vertical ? {...point(x,y+h),width:h,height:w} : {x,y,width:w,height:h};
+  }
+  function line(x1,y1,x2,y2) {
+    const a=point(x1,y1), b=point(x2,y2);
+    return {x1:a.x,y1:a.y,x2:b.x,y2:b.y};
+  }
+  return {width:vertical?cross:width, height:vertical?boardRight+offset+8:height,point,rect,line};
+}
+
+
 function svgEl(tag, attrs = {}) {
   const element = document.createElementNS(FB_SVG_NS, tag);
   for (const [key, value] of Object.entries(attrs)) {
@@ -122,27 +140,38 @@ export function renderFingerboard(container, options = {}) {
     showFretLabels = true,
   } = options;
 
-  const layout = onSelect || reference ? interactiveLayout(frets) : DEFAULT_LAYOUT;
+  const vertical=options.orientation==='vertical';
+  const tight=!!onSelect && window.innerWidth<=359;
+  const layout = vertical
+    ? {...interactiveLayout(frets),stringGap:tight?37:36,padY:15,cellWidth:52}
+    : onSelect && (tight || !frets.includes(0)) && frets.length<=4
+      ? {...interactiveLayout(frets),leftPad:26,rightPad:8,cellWidth:48}
+      : onSelect || reference ? interactiveLayout(frets) : DEFAULT_LAYOUT;
   const geometry = computeFingerboardGeometry(frets, layout);
-  const { width, height, nutX, boardLeft, boardRight, sorted, stopped, hasOpen, stringY, cellCenterX, boardTop, boardBottom } = geometry;
+  const { nutX, boardLeft, boardRight, sorted, stopped, hasOpen, stringY, cellCenterX, boardTop, boardBottom } = geometry;
+  const axes=boardAxes(geometry,vertical,tight);
+  const {width,height,point,rect,line}=axes;
+  const long=vertical && sorted.length>4;
+  const wide=!vertical && width>WIDE_BOARD_WIDTH;
   const fretLineTop = boardTop + 2;
   const fretLineBottom = boardBottom - 2;
 
   container.innerHTML = '';
   const scroll = document.createElement('div');
   scroll.className = 'fb-scroll';
-  if (width > WIDE_BOARD_WIDTH) scroll.classList.add('fb-scroll--wide');
+  if(wide) scroll.classList.add('fb-scroll--wide');
+  if(vertical) scroll.classList.add('fb-vertical');
+  if(long) scroll.classList.add('fb-long');
   container.appendChild(scroll);
 
   const svg = svgEl('svg', {
-    viewBox: `0 0 ${width} ${height}`,
-    width,
-    height,
+    viewBox: `0 0 ${width} ${height}`, width, height,
     class: `fingerboard-svg${disabled ? ' is-disabled' : ''}`,
-    role: 'group',
-    'aria-label': ariaLabel,
+    role: 'group', 'aria-label': ariaLabel,
   });
-  if (width > WIDE_BOARD_WIDTH) svg.classList.add('fingerboard-svg--wide');
+  if (wide) svg.classList.add('fingerboard-svg--wide');
+  const labels=long?svgEl('svg',{viewBox:`0 0 ${width} 19`,class:'fb-pinned','aria-hidden':true}):svg;
+  if(long) scroll.appendChild(labels);
   scroll.appendChild(svg);
 
   const defs = svgEl('defs');
@@ -157,10 +186,7 @@ export function renderFingerboard(container, options = {}) {
 
   // 指板底色
   svg.appendChild(svgEl('rect', {
-    x: boardLeft - 3,
-    y: boardTop,
-    width: boardRight - boardLeft + 6,
-    height: boardBottom - boardTop,
+    ...rect(boardLeft-3,boardTop,boardRight-boardLeft+6,boardBottom-boardTop),
     rx: 12,
     class: 'fb-board',
     fill: `url(#${gradient.getAttribute('id')})`,
@@ -169,10 +195,7 @@ export function renderFingerboard(container, options = {}) {
   // 空弦区
   if (hasOpen) {
     svg.appendChild(svgEl('rect', {
-      x: boardLeft,
-      y: boardTop + 2,
-      width: layout.openWidth,
-      height: boardBottom - boardTop - 4,
+      ...rect(boardLeft,boardTop+2,layout.openWidth,boardBottom-boardTop-4),
       rx: 8,
       class: 'fb-open-zone',
     }));
@@ -183,8 +206,7 @@ export function renderFingerboard(container, options = {}) {
     for (const fret of sorted) {
       const x = cellCenterX(fret);
       svg.appendChild(textEl(fret === 0 ? '0' : String(fret), {
-        x,
-        y: boardTop / 2 + 1,
+        ...(vertical ? {x:tight?8:11,y:point(x,0).y} : {x,y:boardTop/2+1}),
         class: 'fb-fret-label',
         'text-anchor': 'middle',
         'dominant-baseline': 'central',
@@ -195,8 +217,7 @@ export function renderFingerboard(container, options = {}) {
   // 竖线（品丝/弦枕）
   if (hasOpen) {
     svg.appendChild(svgEl('line', {
-      x1: nutX, y1: fretLineTop,
-      x2: nutX, y2: fretLineBottom,
+      ...line(nutX,fretLineTop,nutX,fretLineBottom),
       class: 'fb-nut',
     }));
   }
@@ -210,15 +231,13 @@ export function renderFingerboard(container, options = {}) {
   }
   for (const x of boundaries) {
     svg.appendChild(svgEl('line', {
-      x1: x, y1: fretLineTop,
-      x2: x, y2: fretLineBottom,
+      ...line(x,fretLineTop,x,fretLineBottom),
       class: 'fb-fret',
     }));
   }
   if (!hasOpen) {
     svg.appendChild(svgEl('line', {
-      x1: boardLeft, y1: fretLineTop,
-      x2: boardLeft, y2: fretLineBottom,
+      ...line(boardLeft,fretLineTop,boardLeft,fretLineBottom),
       class: 'fb-fret fb-fret--edge',
     }));
   }
@@ -227,15 +246,11 @@ export function renderFingerboard(container, options = {}) {
   for (const stringNumber of strings) {
     const y = stringY(stringNumber);
     svg.appendChild(svgEl('line', {
-      x1: boardLeft + (hasOpen ? 2 : 0),
-      y1: y,
-      x2: boardRight,
-      y2: y,
+      ...line(boardLeft+(hasOpen?2:0),y,boardRight,y),
       class: `fb-string${disabled && targetPositions.length && !targetPositions.some(p => p.string === stringNumber) ? " is-muted" : ""}${hintString === stringNumber ? " is-hinted" : ""}`,
     }));
-    svg.appendChild(textEl(CIRCLED_NUMBERS[stringNumber], {
-      x: 12,
-      y,
+    labels.appendChild(textEl(CIRCLED_NUMBERS[stringNumber], {
+      ...(vertical ? {x:point(0,y).x,y:10} : {x:12,y}),
       class: `fb-string-label${hintString === stringNumber ? ' is-hinted' : ''}`,
       'text-anchor': 'middle',
       'dominant-baseline': 'central',
@@ -245,8 +260,7 @@ export function renderFingerboard(container, options = {}) {
   // 每个位置的浅色圆点 + 点击区域
   for (const stringNumber of strings) {
     for (const fret of sorted) {
-      const x = cellCenterX(fret);
-      const y = stringY(stringNumber);
+      const {x,y}=point(cellCenterX(fret),stringY(stringNumber));
       svg.appendChild(svgEl('circle', {
         cx: x, cy: y, r: layout.dotRadius,
         class: 'fb-dot',
@@ -258,7 +272,7 @@ export function renderFingerboard(container, options = {}) {
           const bass = stringNumber >= 4;
           const big = mark.emphasis;
           svg.appendChild(svgEl('circle',{cx:x,cy:y,r:big?15:12,
-            fill:bass?(big?'#ffcc69':'#e6e0d0'):'#195a47'}));
+            fill:bass?(big?'#ffcc69':'#e6e0d0'):'#3c735e'}));
           svg.appendChild(textEl(mark.pitch.name.replace('#','♯'),{
             x,y:y+4,'text-anchor':'middle','font-weight':700,'font-size':12,
             fill:bass?'#15392a':'white',class:'duet-note',
@@ -301,10 +315,7 @@ export function renderFingerboard(container, options = {}) {
         ? boardLeft
         : (hasOpen ? nutX + (stopped.indexOf(fret)) * layout.cellWidth : boardLeft + stopped.indexOf(fret) * layout.cellWidth);
       const hit = svgEl('rect', {
-        x: hitX,
-        y: y - layout.stringGap / 2,
-        width: hitWidth,
-        height: layout.stringGap,
+        ...rect(hitX,stringY(stringNumber)-layout.stringGap/2,hitWidth,layout.stringGap),
         class: 'fb-hit',
         tabindex: '0',
         role: 'button',
@@ -332,6 +343,13 @@ export function renderFingerboard(container, options = {}) {
   // 全指板关卡里正确答案可能在屏幕外；答后自动滑到第一个正确位置。
   if (revealPosition && Number.isInteger(revealPosition.fret)) {
     requestAnimationFrame(() => {
+      if (vertical) {
+        if (long) {
+          const target=point(cellCenterX(revealPosition.fret),0).y;
+          scroll.scrollTop=Math.max(0,target*svg.clientHeight/height-scroll.clientHeight/2+labels.clientHeight);
+        }
+        return;
+      }
       const available = scroll.clientWidth;
       const contentWidth = scroll.scrollWidth;
       if (!available || contentWidth <= available + 1) return;
@@ -341,5 +359,5 @@ export function renderFingerboard(container, options = {}) {
     });
   }
 
-  return { svg, geometry, setDisabled };
+  return { svg, geometry, axes, setDisabled };
 }

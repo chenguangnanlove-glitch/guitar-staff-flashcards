@@ -33,7 +33,9 @@ try {
     assert.equal(await el('.duet-home button:disabled').count(),2);
     await el('.nav-item').last().click();
     await act('toggle-unlock');
+    if(process.env.VERTICAL) await p.click("[data-value=vertical]");
     await el('.nav-item').first().click();
+    await el('[data-mode=duet]').click();
     await el('.duet-home').scrollIntoViewIfNeeded();
     if (width===390) await p.waitForFunction(()=>!document.querySelector('#snackbar.is-visible'));
     await shot('home');

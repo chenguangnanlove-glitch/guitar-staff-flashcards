@@ -189,6 +189,10 @@ function levelHintText(level) {
   return '部分显示弦号';
 }
 
+function drawBoard(host,options) {
+  return renderFingerboard(host,{...options,orientation:state.settings.boardOrientation});
+}
+
 function drawStaff(container, pitch, options) {
   if (!container) return;
   try {
@@ -252,12 +256,11 @@ function duetAccess(key) {
   return duetUnlocked(key,state.progress,state.classical,state.settings);
 }
 
-function duetHome() {
-  return `<section class="section duet-home">
-    <h2 class="section-title">古典进阶</h2>
+function duetHome(open) {
+  return `<section class="section duet-home" id="duet-levels" ${open?"":"hidden"}>
+    <h2 class="section-title">双音调式</h2>
     <div class="duet-panel">
-      <h3>双音调式</h3>
-      <p>一低一高，找出两个音 · 10 题首答对 8 题过关</p>
+
       ${DUET_KEYS.map((key,i)=>{
         const unlocked=duetAccess(key);
         const stats=state.classical.keys[key.id];
@@ -267,7 +270,7 @@ function duetHome() {
           ${key.title}<small>${unlocked?(stats?'最高 '+stats.best+'/10'+(stats.passed?' · 已通过':''):'查看指板'):hint}</small>
           ${icon(unlocked?'arrowRight':'lock')}</button>`;
       }).join('')}
-    </div></section>`;
+    </div><div class="rule-note">通过单音第 3 关后开启 C 大调，通过 C 大调后开启 A 和声小调。每组 10 题，首答对 8 题过关。</div></section>`;
 }
 
 function renderMistakes() {
@@ -310,7 +313,7 @@ function duetReference(host,key,playing) {
     <button class="btn btn--filled btn--block" data-action="${playing?'duet-close':'duet-start'}">${playing?'继续答题':'开始 10 题'} ${icon('arrowRight')}</button>
   </div>`;
   const ariaLabel=marks.map(n=>n.positionLabel+' '+n.pitch.name).join('，');
-  const {svg}=renderFingerboard($('.duet-map',host),{reference:marks,ariaLabel});
+  const {svg}=drawBoard($('.duet-map',host),{reference:marks,ariaLabel});
   svg.setAttribute('role','img');
 }
 
@@ -330,7 +333,7 @@ function markDuetCell(cell,bass) {
   dot.setAttribute('transform',`translate(${x} ${y})`);
   dot.setAttribute('aria-hidden','true');
   dot.setAttribute('pointer-events','none');
-  dot.innerHTML=`<circle r="14" stroke="white" stroke-width="2" fill="${bass?'#ffca64':'#195a47'}"/>
+  dot.innerHTML=`<circle r="14" stroke="white" stroke-width="2" fill="${bass?'#ffca64':'#3c735e'}"/>
     <path d="M-6 0l4 4 8-9" fill="none" stroke="${bass?'#47350f':'white'}" stroke-width="3" stroke-linecap="round"/>`;
   cell.after(dot);
 }
@@ -372,7 +375,7 @@ function renderDuet(key) {
   const session=state.duet;
   renderBottomNav(session?.review?'mistakes':'home');
   if(!session) {
-    renderAppBar({title:'古典进阶',back:true});
+    renderAppBar({title:'双音练习',back:true});
     duetReference(view,key,false);
     return;
   }
@@ -402,7 +405,7 @@ function renderDuet(key) {
   </section>`;
   drawStaff($('#duet-staff'),pair.low.pitch,{high:pair.high.pitch,duetKey:key,
     width:344,height:156,staveY:16,ariaLabel:'五线谱上的两个同时演奏的音符'});
-  renderFingerboard($('#duet-board'),{onSelect:duetChoose,ariaLabel:'双音答题指板'});
+  drawBoard($('#duet-board'),{onSelect:duetChoose,ariaLabel:'双音答题指板'});
   for(const cell of document.querySelectorAll('#duet-board .fb-hit')) {
     const bass=Number(cell.dataset.string)>=4;
     const pick=session.selected[bass?'low':'high'];
@@ -495,24 +498,47 @@ function renderHome() {
       </button>`
     : '';
 
+  const mode=state.settings.homeMode;
+  const expanded=!state.drawersClosed;
+  const single=expanded && mode==='single';
+  const duet=expanded && mode==='duet';
+  const cleared=LEVELS.filter(l=>state.progress.levels[l.id]?.completedAt).length;
+  const passed=DUET_KEYS.filter(k=>state.classical.keys[k.id]?.passed).length;
+  const drawer=(id,title,summary,open)=>`<button data-action="drawer" data-mode="${id}"
+    aria-expanded="${open}" aria-controls="${id}-levels">
+    <span>${title} <i aria-hidden="true">${icon('arrowRight')}</i></span><small>${summary}</small></button>`;
+  const available=DUET_KEYS.filter(duetAccess);
+  const recommended=available.find(k=>!state.classical.keys[k.id]?.passed) || available.at(-1);
+  const stats=state.classical.keys[recommended?.id];
+  const summary=duet ? `
+    <p class="hero__eyebrow">双音练习 · ${recommended?'推荐调式':'尚未解锁'}</p>
+    <h2 class="hero__title">${recommended?.title || 'C 大调'}</h2>
+    <p class="hero__desc">${recommended ? (stats?'最高 '+stats.best+'/10 · ':'')+'首答对 8 题过关' : '通过单音第 3 关后开启'}</p>` : `
+    <p class="hero__eyebrow">第 ${nextLevel.order} 关 · ${esc(nextLevel.title.split(' · ')[0])}</p>
+    <h2 class="hero__title">${strings} · ${frets} 品</h2>
+    <p class="hero__desc">${nextLevel.naturalsOnly ? '自然音' : '含升降号'} · ${levelHintText(nextLevel)}</p>`;
+  const primary=duet && recommended
+    ? `<button class="btn btn--filled btn--block" data-action="navigate" data-route="#/duet/${recommended.id}">查看指板图 ${icon('arrowRight')}</button>`
+    : `<button class="btn btn--filled btn--block" data-action="start-level" data-level="${nextLevel.id}">
+        ${duet?'去练单音':practice.practiced?'继续练习':'开始练习'} ${icon('arrowRight')}</button>`;
   const view = $('#view');
   view.innerHTML = `
     <div class="screen home-screen">
+      <div class="drawers">
+        ${drawer('single','单音练习',`已通过 ${cleared} / ${LEVELS.length} 关`,single)}
+        ${drawer('duet','双音练习',available.length?`已通过 ${passed} / ${DUET_KEYS.length} 调`:'通过第 3 关后开启',duet)}
+      </div>
       <section class="hero">
         <div class="hero-summary">
-          <div>
-            <p class="hero__eyebrow">第 ${nextLevel.order} 关 · ${esc(nextLevel.title.split(' · ')[0])}</p>
-            <h2 class="hero__title">${strings} · ${frets}</h2>
-            <p class="hero__desc">${nextLevel.naturalsOnly ? '自然音' : '含升降号'} · ${levelHintText(nextLevel)}</p>
-          </div>
+          <div>${expanded?summary:'<h2 class="hero__title">今日练习</h2><p>选择上方练习开始</p>'}</div>
           <div id="daily">${goalMarkup()}</div>
         </div>
-        <button class="btn btn--filled btn--block" data-action="start-level" data-level="${nextLevel.id}">
-          ${practice.practiced ? '继续练习' : '开始练习'} ${icon('arrowRight')}
-        </button>
+        ${expanded?primary:''}
       </section>
       ${focusCard}
-      <section class="section">
+      ${!single?installButton:''}
+      <section class="section" id="single-levels" ${single?'':'hidden'}>
+
         <div class="section-head">
           <h2 class="section-title">关卡</h2>
           ${installButton}
@@ -529,13 +555,13 @@ function renderHome() {
         `).join('')}
       </section>
 
-      ${duetHome()}
-      <div class="rule-note">
+      ${duetHome(duet)}
+      <div class="rule-note" ${single?"":"hidden"}>
         百分比是掌握进度，分数是达标音数。<br>
         <strong>解锁规则：</strong>本关所有音达到 ${MASTERY_LEVEL} 级熟练度（共 5 级），且最近一组正确率达到 90%，就会解锁下一关。熟悉之后，也可以在设置里打开“解锁全部练习模式”。
       </div>
 
-      <div class="hero__visual">
+      <div class="hero__visual" ${single?"":"hidden"}>
         <p>示例谱面 · 高音谱号 · 固定唱名 · 标准调弦</p>
         <div class="hero__staff" id="hero-staff"></div>
       </div>
@@ -693,6 +719,16 @@ function renderSettings() {
         </div>
       </section>
 
+      <section class="settings-section orientation">
+        <div class="settings-section__head"><div>
+          <h2 class="settings-section__title">指板方向</h2>
+          <p class="settings-section__desc">单音、双音、参考图和反馈共用此设置。</p>
+        </div></div>
+        <div class="option-grid">
+          ${option('boardOrientation','horizontal','横向','琴枕在左')}
+          ${option('boardOrientation','vertical','竖向','琴枕在上')}
+        </div>
+      </section>
       <section class="settings-section">
         <div class="settings-section__head">
           <div>
@@ -1025,7 +1061,7 @@ function renderQuiz() {
     const boardHost = $('#feedback-board');
     if (boardHost) {
       const accepted = feedback.correctPositions || [];
-      renderFingerboard(boardHost, {
+      drawBoard(boardHost, {
         frets: level.frets,
         strings: STRINGS,
         disabled: true,
@@ -1043,7 +1079,7 @@ function renderQuiz() {
     if (state.settings.answerMode === 'fretboard') {
       const boardHost = $('#quiz-board');
       if (boardHost) {
-        renderFingerboard(boardHost, {
+        drawBoard(boardHost, {
           frets: level.frets,
           strings: STRINGS,
           hintString: showString ? card.note.string : null,
@@ -1486,6 +1522,7 @@ function render({ scrollToTop = false, preserveScroll = false, focusView = false
   const route = parseRoute();
   if (route.name!=='mistakes') state.mistakeFilter=0;
   state.route = route;
+  if (route.name!=='home') state.drawersClosed=false;
   if (route.name !== 'quiz') $('#quiz-live').textContent = '';
   applyTheme(state.settings.primaryColor);
   const practicePage = route.name === 'duet' || route.name === 'home' || route.name === 'quiz';
@@ -1627,6 +1664,7 @@ async function setColor(value, { renderAfter = false } = {}) {
 
 async function updateSetting(key, value) {
   const allowed = {
+    boardOrientation: new Set(["horizontal","vertical"]),
     answerMode: new Set(['name', 'solfege', 'fretboard']),
     display: new Set(['name', 'solfege', 'both']),
     accidentalStyle: new Set(['sharp', 'flat']),
@@ -1687,6 +1725,15 @@ function onClick(event) {
   if (!target) return;
   const action = target.dataset.action;
 
+  if (action==='drawer') {
+    const mode=target.dataset.mode;
+    state.drawersClosed=mode===state.settings.homeMode && !state.drawersClosed;
+    state.settings.homeMode=mode;
+    saveSettings(state.settings);
+    render({scrollToTop:true});
+    $(`[data-mode="${mode}"]`).focus({preventScroll:true});
+    return;
+  }
   if (action==='mistake-filter') {
     state.mistakeFilter=Number(target.dataset.filter);
     renderPreserveScroll();
@@ -1998,7 +2045,7 @@ function showGuide() {
     ['给唱名找个搭档', '上面是唱名，下面是对应的音名。', '点一块积木，看看它的搭档'],
     ['在指板上按一按', '1 弦最细，6 弦最粗。空弦就是不按弦。', '切换空弦和 1 品，看看按弦点的变化'],
   ];
-  const green = '#155340';
+  const green = '#336a55';
   const gold = '#ffcd6d';
   const repeat = (count, draw) => Array.from({length:count}, (_, i) => draw(i)).join('');
   const label = (x,y,value,color=green) =>
@@ -2063,8 +2110,17 @@ function showGuide() {
     function select(stopped) {
       open.setAttribute('aria-pressed',!stopped);
       pressed.setAttribute('aria-pressed',stopped);
-      board.setAttribute('aria-label', '从琴枕向右往琴身数品。当前是 2 弦'+(stopped?' 1 品，切换到空弦':'空弦，切换到 1 品'));
-      board.innerHTML = diagram(
+      const vertical = state.settings.boardOrientation==='vertical';
+      board.setAttribute('aria-label', '从琴枕向'+(vertical?'下':'右')+'往琴身数品。当前是 2 弦'+(stopped?' 1 品，切换到空弦':'空弦，切换到 1 品'));
+      board.innerHTML = vertical ? diagram(
+        '<rect x="42" y="78" width="216" height="156" rx="6" fill="#f5f2e7"/>' +
+        ['空弦','1 品','2 品','3 品'].map((n,i)=>label(20,57+52*i,n)+
+          line('M42 '+(78+52*i)+'H258',i?'#b9b7a8':green,i?3:8)).join('') +
+        repeat(6,i=>label(240-36*i,20,(i+1)+'弦')+line('M'+(240-36*i)+' 31V234','#476157',1+i*.63)) +
+        `<circle cx="204" cy="52" r="${stopped?10:14}" stroke="${green}" stroke-width="${stopped?2:5}" fill="${stopped?'white':gold}"/>` +
+        (stopped ? `<circle cx="204" cy="105" r="14" stroke="${green}" stroke-width="6" fill="${gold}"/>` : '') +
+        label(280,83,'琴枕') + line('M280 99v118m-6 -7 6 7 6 -7',green) + label(150,256,'向下往琴身数品')) : diagram(
+
         '<rect x="87" y="40" width="196" height="163" rx="6" fill="#f5f2e7"/>' +
         ['空弦','1 品','2 品','3 品'].map((n,i)=>label([62,121,186,251][i],26,n)+
           line('M'+(89+64*i)+' 40V203',i?'#b9b7a8':green,i?3:8)).join('') +

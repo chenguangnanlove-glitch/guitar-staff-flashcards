@@ -9,7 +9,7 @@
   "scope": "./",
   "display": "standalone",
   "background_color": "#f8faf7",
-  "theme_color": "#205d4a",
+  "theme_color": "#417661",
   "categories": ["education", "music"],
   "icons": [
     {
