@@ -67,6 +67,7 @@ const results = {};
 // --- 1) 指板模式：位置熟练度独立记录 ---
 await page.evaluate(() => document.querySelector('#bottom-nav [data-route="#/settings"]').click());
 await page.waitForSelector('.settings-screen');
+await page.click('#practice summary');
 await page.locator('[data-key="answerMode"][data-value="fretboard"]').click();
 await page.waitForTimeout(200);
 await page.evaluate(() => document.querySelector('#bottom-nav [data-route="#/"]').click());
@@ -105,6 +106,7 @@ await page.locator('[data-dialog-confirm]').click();
 await page.waitForSelector('.home-screen');
 await page.evaluate(() => document.querySelector('#bottom-nav [data-route="#/settings"]').click());
 await page.waitForSelector('.settings-screen');
+await page.click('#practice summary');
 await page.locator('[data-key="answerMode"][data-value="name"]').click();
 await page.waitForTimeout(200);
 await page.evaluate(() => document.querySelector('#bottom-nav [data-route="#/"]').click());

@@ -37,6 +37,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   version: SETTINGS_VERSION,
   guided: false,
   homeMode: 'single',
+  referenceLabel: 'name',
   boardOrientation: 'horizontal',
   dailyGoal: 10,
   answerMode: 'solfege', // name | solfege | fretboard（v2 起默认唱名）
@@ -119,6 +120,7 @@ export function normalizeSettings(raw) {
   return {
     version: SETTINGS_VERSION,
     guided: source.guided === true,
+    referenceLabel: source.referenceLabel === 'solfege' ? 'solfege' : 'name',
     homeMode: source.homeMode==='duet'?'duet':'single',
     boardOrientation: source.boardOrientation==='vertical'?'vertical':'horizontal',
     dailyGoal: [5, 10, 20].includes(Number(source.dailyGoal)) ? Number(source.dailyGoal) : 10,

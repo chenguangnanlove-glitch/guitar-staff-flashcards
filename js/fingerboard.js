@@ -272,9 +272,9 @@ export function renderFingerboard(container, options = {}) {
           const bass = stringNumber >= 4;
           const big = mark.emphasis;
           svg.appendChild(svgEl('circle',{cx:x,cy:y,r:big?15:12,
-            fill:bass?(big?'#ffcc69':'#e6e0d0'):'#3c735e'}));
-          svg.appendChild(textEl(mark.pitch.name.replace('#','♯'),{
-            x,y:y+4,'text-anchor':'middle','font-weight':700,'font-size':12,
+            fill:bass?(big?'#ffcc69':'#e6e0d0'):'var(--treble)'}));
+          svg.appendChild(textEl(mark.label || mark.pitch.name.replace('#','♯'),{
+            x,y:y+4,'text-anchor':'middle','font-weight':700,'font-size':mark.label?.length>=3?9:12,
             fill:bass?'#15392a':'white',class:'duet-note',
           }));
         }

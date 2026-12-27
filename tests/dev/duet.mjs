@@ -32,8 +32,9 @@ try {
     async function actSkip(){await el('#skip').click();}
     assert.equal(await el('.duet-home button:disabled').count(),2);
     await el('.nav-item').last().click();
+    await p.click('#practice summary');
     await act('toggle-unlock');
-    if(process.env.VERTICAL) await p.click("[data-value=vertical]");
+    if(process.env.VERTICAL) { await p.click('#visual summary'); await p.click("[data-value=vertical]"); }
     await el('.nav-item').first().click();
     await el('[data-mode=duet]').click();
     await el('.duet-home').scrollIntoViewIfNeeded();

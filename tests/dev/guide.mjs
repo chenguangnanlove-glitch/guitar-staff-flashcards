@@ -31,7 +31,7 @@ try {
     for(let i=0;i<9;i++) {
       const name='第 '+(1+Math.floor(i/2))+' '+(i%2?'间':'线');
       assert.equal(await el('[aria-current]').textContent(),name);
-      assert.equal(await el('g').getAttribute('transform'),'translate('+(77+i*18)+' '+(212-i*20)+')');
+      assert.equal(await el('.illustration g').getAttribute('transform'),'translate('+(77+i*18)+' '+(212-i*20)+')');
       if(i===3) await check(1);
       if (width===320) await el('.illustration').press('Enter');
       else await el('.illustration').tap();
@@ -49,11 +49,11 @@ try {
     await page.waitForTimeout(180);
     await check(2);
     await el('#advance').tap();
-    await el('footer button').first().tap();
-    assert.equal(await el('circle').count(),1);
-    await el('.illustration').tap();
-    assert.equal(await el('circle').count(),2);
-    assert.equal(await el('footer button').last().getAttribute('aria-pressed'),'true');
+    assert.equal(await el('.fb-hit').count(),24);
+    await el('[data-position-key=s2f0]').tap();
+    assert.match(await el('footer').textContent(),/空弦.*B.*si/);
+    await el('[data-position-key=s2f1]').tap();
+    assert.match(await el('footer').textContent(),/1 品.*C.*do/);
     await check(3);
     await el('#advance').tap();
     await page.waitForSelector('#quiz-staff svg');
@@ -67,6 +67,7 @@ try {
     assert.equal(await page.locator('#guide[open]').count(),0);
     assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('gsf:progress:v1')).notes.w64.level),3);
     await page.locator('.nav-item').last().click();
+    await page.click('#help summary');
     await page.locator('[data-action=guide]').click();
     await el('#skip').click();
     assert.deepEqual(errors,[]);

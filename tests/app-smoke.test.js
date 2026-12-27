@@ -74,11 +74,11 @@ await sleep(120);
 assert.ok(document.querySelector('#guide').open);
 document.querySelector('#skip').click();
 
-test('首页渲染出关卡、示例谱表与进度', () => {
+test('首页显示关卡及进度，移除示例谱表', () => {
   const view = document.querySelector('#view');
   assert.ok(view.querySelector('.hero'));
   assert.ok(view.querySelector('.level-card[data-level="p1-upper"]'));
-  assert.ok(document.querySelector('#hero-staff svg'));
+  assert.equal(document.querySelector('#hero-staff'), null);
   assert.ok(document.querySelector('#app-bar').textContent.includes('吉他五线谱闪卡'));
   assert.equal(document.querySelector('#bottom-nav').hidden, false);
 });

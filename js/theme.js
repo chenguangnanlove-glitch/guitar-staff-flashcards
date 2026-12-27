@@ -55,20 +55,24 @@ function contrastRatio(a, b) {
 }
 
 export function applyTheme(hex) {
-  const primary = parseHex(hex);
+  const seed = parseHex(hex);
   const white = { r: 255, g: 255, b: 255 };
   const black = { r: 0, g: 0, b: 0 };
-  const whiteContrast = contrastRatio(luminance(primary), luminance(white));
-  const blackContrast = contrastRatio(luminance(primary), luminance(black));
-  const onPrimary = whiteContrast >= blackContrast ? '#ffffff' : '#14201a';
+  // Keep the chosen hue for tinted surfaces. Darken only unsafe accents.
+  const primary = {...seed};
+  for (let i=1; contrastRatio(luminance(primary),1)<5 && i<=100; i++) {
+    Object.assign(primary,parseHex(mix(seed,black,i/100)));
+  }
+  const onPrimary = '#ffffff';
   const primaryHex = toHex(primary);
-  const container = mix(primary, white, 0.86);
+  const container = mix(seed, white, 0.86);
   const containerText = primaryHex==='#417661' ? '#295547' : mix(primary, black, 0.7);
-  const soft = mix(primary, white, 0.93);
+  const soft = mix(seed, white, 0.93);
   const outline = mix(primary, white, 0.58);
   const strong = mix(primary, black, 0.18);
 
   const root = document.documentElement;
+  root.style.setProperty('--treble', primaryHex==='#417661'?'#3c735e':primaryHex);
   root.style.setProperty('--primary', primaryHex);
   root.style.setProperty('--on-primary', onPrimary);
   root.style.setProperty('--primary-container', container);

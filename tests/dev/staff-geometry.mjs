@@ -48,11 +48,14 @@ const browser = await chromium.launch({
 const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
 const page = await context.newPage();
 await page.goto(`${ORIGIN}/?e2e=1`, { waitUntil: 'networkidle' });
-await page.waitForSelector('#hero-staff svg');
+await page.click('#skip');
+await page.locator('.nav-item').last().click();
+await page.click('#help summary');
+await page.waitForSelector('#help-staff svg');
 await page.waitForTimeout(500);
 
 const geometry = await page.evaluate(() => {
-  const svg = document.querySelector('#hero-staff svg');
+  const svg = document.querySelector('#help-staff svg');
   const paths = [...svg.querySelectorAll('path')].map((path) => {
     const box = path.getBBox();
     return [Math.round(box.x), Math.round(box.y), Math.round(box.width), Math.round(box.height)];

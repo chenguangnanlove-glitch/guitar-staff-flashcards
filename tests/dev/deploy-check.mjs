@@ -211,6 +211,7 @@ try {
   await waitForApp(page);
 
   await check('关于页显示「离线可用」而不是笼统承诺', async () => {
+    await page.click('#about-data summary');
     const chip = await page.locator('.settings-section', { hasText: '关于' }).locator('.chip').innerText();
     assert(chip.includes('离线可用'), `实际：${chip}`);
     const text = await page.locator('.settings-section', { hasText: '关于' }).innerText();

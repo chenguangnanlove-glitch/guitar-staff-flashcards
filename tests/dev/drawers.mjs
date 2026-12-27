@@ -54,18 +54,21 @@ try {
       const vertical=orientation==='vertical';
       if(vertical) await p.evaluate(value=>localStorage.setItem('gsf:classical:v1',value),initial);
       await p.goto(url+'#/settings');
-      await p.waitForSelector('.orientation');
+      await p.click('#visual summary');
       assert.equal(await el('.orientation [aria-pressed=true]').getAttribute('data-value'),'horizontal');
       if(vertical) {
         await p.click('[data-value=vertical]');
         await shot('settings');
         await p.reload();
+        await p.click('#visual summary');
         await p.waitForSelector('[data-value=vertical][aria-pressed=true]');
+        await p.click('#help summary');
         await p.click('[data-action=guide]');
         await p.click('#advance');await p.click('#advance');
-        assert.match(await el('#guide .illustration').getAttribute('aria-label'),/向下/);
+        assert.match(await el('#guide .fingerboard-svg').getAttribute('aria-label'),/向下/);
         await p.click('#skip');
       }
+      await p.click('#practice summary');
       await p.click('[data-value=fretboard]');
       await el('.nav-item').first().click();
       await el('.duet-home button').last().click();
@@ -85,9 +88,9 @@ try {
       await shot(orientation);
       await p.click('[data-action=duet-reference]');
       await p.click('[data-action=duet-close]');
-      assert.equal(await el('.fb-hit[aria-pressed=true]').count(),1);
+      assert.equal(await el('#duet-board .fb-hit[aria-pressed=true]').count(),1);
       await el('#duet-board [data-position-key=s5f0]').tap();
-      assert.equal(await el('.fb-hit[aria-pressed=true]').count(),2);
+      assert.equal(await el('#duet-board .fb-hit[aria-pressed=true]').count(),2);
       await el('.nav-item').first().click();await p.click('[data-dialog-confirm]');
       await p.click(single);
       await p.click('.level-card[data-level=p1-upper]');

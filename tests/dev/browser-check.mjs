@@ -219,6 +219,7 @@ const settings = {
 };
 
 // 指板模式 + 全指板关卡
+await page.click('#practice summary');
 await page.locator('[data-key="answerMode"][data-value="fretboard"]').click();
 await page.waitForTimeout(200);
 await page.locator('[data-action="toggle-unlock"]').click();

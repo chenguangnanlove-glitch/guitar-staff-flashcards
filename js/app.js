@@ -68,7 +68,7 @@ import {
 
 const ICONS = {
   home: '<path d="M3 11Q3 10 4 9L11 3Q12 2 13 3L20 9Q21 10 21 11V18Q21 21 18 21H14V15H10V21H6Q3 21 3 18Z"/>',
-  book: '<path d="M3 5Q3 3 5 3H19Q21 3 21 5V19H6Q4 19 4 20H20V22H5Q3 22 3 20Z"/><path d="M12 3H17V12L14.5 10L12 12Z" fill="#a7d9c0"/>',
+  book: '<path d="M3 5Q3 3 5 3H19Q21 3 21 5V19H6Q4 19 4 20H20V22H5Q3 22 3 20Z"/><path d="M12 3H17V12L14.5 10L12 12Z" fill="var(--primary-outline)"/>',
   settings: '<path fill-rule="evenodd" d="M9 2H15L16 5L19 5L22 10L20 12L22 14L19 19L16 19L15 22H9L8 19L5 19L2 14L4 12L2 10L5 5L8 5ZM16 12a4 4 0 1 1-8 0a4 4 0 1 1 8 0"/>',
   target: '<path d="M3 4V11H10L7.5 8.5A6 6 0 1 1 6 15L3 16A9.4 9.4 0 1 0 5.2 6.2Z"/><circle cx="12" cy="12" r="3.3"/>',
   back: '<path d="M15 5L8 12L15 19" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round" fill="none"/>',
@@ -124,7 +124,11 @@ function esc(value) {
 }
 
 function icon(name) {
-  if (name === 'logo') return '<img src="./icons/icon-b.svg" alt="" width="40" height="40">';
+  if (name === 'logo') return `<svg class="page-logo" aria-hidden="true" width="40" height="40" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="25" fill="var(--primary-container)"/>
+<g fill="var(--primary-strong)"><path d="M44 11Q50 8 56 11L55 26L54 45C69 45 71 54 68 61C66 66 74 68 74 77C74 96 26 96 26 77C26 68 34 66 32 61C29 54 31 45 46 45L45 26Z"/>
+<path d="M41 14h18m-18 6h18" stroke="var(--primary-strong)" stroke-width="3.2" stroke-linecap="round"/></g>
+<path stroke="var(--primary)" stroke-width="3.1" stroke-linecap="round" d="M14 29H40M60 29H86 M14 37H40M60 37H86 M14 45H35M65 45H86 M14 53H26M74 53H86 M14 61H26M74 61H86"/>
+<circle cx="50" cy="63" r="8.6" fill="#ffdf9d"/><path d="M42 78H58" stroke="var(--primary-container)" stroke-width="4" stroke-linecap="round"/></svg>`;
   return `<svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor">${ICONS[name] || ''}</svg>`;
 }
 
@@ -301,18 +305,32 @@ function renderMistakes() {
 }
 
 function duetReference(host,key,playing) {
-  const marks=duetPositions(key).map(n=>({...n,emphasis:n.string>=4 &&
+  const sol = state.settings.referenceLabel === 'solfege';
+  const label = pitch => sol ? pitch.solfege : pitch.name.replace('#','♯');
+  const marks=duetPositions(key).map(n=>({...n,label:label(n.pitch),emphasis:n.string>=4 &&
     [key.scale[0],key.scale[4]].includes(n.pitch.pitchClass)}));
   host.innerHTML=`<div class="duet-ref">
-    <h2 id="duet-ref-title">${key.title} · 指板参考</h2>
-    <p>${key.feature===8?'导音 G♯ 在③弦1品，谱上标 ♯':'0–3 品 · 无升降号'}</p>
+    <h2 id="duet-ref-title">${key.title}<span> · 指板参考</span></h2>
+    <div class="ref-labels" role="group" aria-label="参考图标注">
+      <button aria-pressed="${!sol}" data-label="name">音名</button>
+      <button aria-pressed="${sol}" data-label="solfege">唱名</button>
+    </div>
+    <p>${key.feature===8?'导音 '+(sol?'sol♯':'G♯')+' 在③弦1品，谱上标 ♯':'0–3 品 · 无升降号'}</p>
     <div class="duet-map"></div>
-    <div class="duet-legend"><p><b>p</b> 拇指弹低音，重点看 ${key.bassLabel}</p>
+    <div class="duet-legend"><p><b>p</b> 拇指弹低音，重点看 ${[key.scale[0],key.scale[4]].map(pc=>marks.find(n=>n.pitch.pitchClass===pc).label).join('、')}</p>
       <p><b>i / m</b> 食指或中指弹高音</p></div>
     <small>${playing?'这里显示全调音位，不是本题答案。查看不扣分。':'两个音都要找到，先点哪个都可以。'}</small>
     <button class="btn btn--filled btn--block" data-action="${playing?'duet-close':'duet-start'}">${playing?'继续答题':'开始 10 题'} ${icon('arrowRight')}</button>
   </div>`;
-  const ariaLabel=marks.map(n=>n.positionLabel+' '+n.pitch.name).join('，');
+  for (const button of host.querySelectorAll('.ref-labels button')) {
+    button.onclick = () => {
+      state.settings.referenceLabel = button.dataset.label;
+      saveSettings(state.settings);
+      duetReference(host,key,playing);
+      host.querySelector('.ref-labels [aria-pressed=true]').focus({preventScroll:true});
+    };
+  }
+  const ariaLabel=marks.map(n=>n.positionLabel+' '+n.label).join('，');
   const {svg}=drawBoard($('.duet-map',host),{reference:marks,ariaLabel});
   svg.setAttribute('role','img');
 }
@@ -333,7 +351,7 @@ function markDuetCell(cell,bass) {
   dot.setAttribute('transform',`translate(${x} ${y})`);
   dot.setAttribute('aria-hidden','true');
   dot.setAttribute('pointer-events','none');
-  dot.innerHTML=`<circle r="14" stroke="white" stroke-width="2" fill="${bass?'#ffca64':'#3c735e'}"/>
+  dot.innerHTML=`<circle r="14" stroke="white" stroke-width="2" fill="${bass?'#ffca64':'var(--treble)'}"/>
     <path d="M-6 0l4 4 8-9" fill="none" stroke="${bass?'#47350f':'white'}" stroke-width="3" stroke-linecap="round"/>`;
   cell.after(dot);
 }
@@ -558,29 +576,11 @@ function renderHome() {
       ${duetHome(duet)}
       <div class="rule-note" ${single?"":"hidden"}>
         百分比是掌握进度，分数是达标音数。<br>
-        <strong>解锁规则：</strong>本关所有音达到 ${MASTERY_LEVEL} 级熟练度（共 5 级），且最近一组正确率达到 90%，就会解锁下一关。熟悉之后，也可以在设置里打开“解锁全部练习模式”。
+        <strong>解锁规则：</strong>所有音达到 ${MASTERY_LEVEL} 级，且最近一组答对至少 90%，解锁下一关。也可在设置 → 练习偏好中全部解锁。
       </div>
 
-      <div class="hero__visual" ${single?"":"hidden"}>
-        <p>示例谱面 · 高音谱号 · 固定唱名 · 标准调弦</p>
-        <div class="hero__staff" id="hero-staff"></div>
-      </div>
       ${renderAuthorLine('home-author')}
     </div>`;
-
-  const heroStaff = $('#hero-staff');
-  if (heroStaff) {
-    const example = makeNote(3, 0, state.settings.accidentalStyle);
-    drawStaff(heroStaff, example.pitch, {
-      width: 344,
-      height: 150,
-      staveY: 15,
-      noteStartX: 200,
-      showStringBadge: true,
-      stringNumber: 3,
-      ariaLabel: '示例高音谱表音符',
-    });
-  }
 
   if (!state.storageOK) {
     showSnackbar('浏览器禁用了本地存储，本次进度只能保留到关闭页面。');
@@ -699,11 +699,24 @@ function renderSettings() {
       aria-label="主色：${name}" title="${name}"></button>`).join('');
 
   const view = $('#view');
+  const active = view.querySelector('.settings-screen details[open]')?.id;
+  const mode = {name:'音名',solfege:'唱名',fretboard:'指板'};
+  const palette = COLOR_PRESETS.find(c=>c.value===settings.primaryColor)?.name || '自定义';
+  const group = (id,title,summary) => `<details id="${id}" name="preferences" ${active===id?'open':''}>
+      <summary><strong>${title}</strong><small>${summary}</small></summary>`;
   view.innerHTML = `
     <div class="screen settings-screen">
-      <button class="btn btn--tonal" data-action="guide">重看新手引导</button>
-      <section class="learning-card">每日目标
-        <div class="goal-options">${[5,10,20].map(n => `<button class="btn btn--${state.settings.dailyGoal === n ? 'filled' : 'tonal'}" aria-pressed="${state.settings.dailyGoal === n}" data-action="set-setting" data-key="dailyGoal" data-value="${n}">${n}题</button>`).join('')}</div>
+      ${group('practice','练习偏好',mode[settings.answerMode]+' · 弦号'+({auto:'自动',always:'显示',never:'隐藏'})[settings.stringHint]+' · 全部解锁：'+(settings.unlockAll?'开':'关'))}
+      <section class="settings-section">
+        <div class="switch-row">
+          <div>
+            <h2 class="settings-section__title">解锁全部练习模式</h2>
+            <p class="settings-section__desc">练习模式：跳过解锁条件，自由进入任意关卡。</p>
+          </div>
+          <button class="switch" role="switch" aria-checked="${settings.unlockAll}" aria-label="解锁全部练习模式" data-action="toggle-unlock">
+            <span class="switch__knob"></span>
+          </button>
+        </div>
       </section>
       <section class="settings-section">
         <div class="settings-section__head">
@@ -718,7 +731,21 @@ function renderSettings() {
           ${option('answerMode', 'fretboard', '指板', '点位置')}
         </div>
       </section>
-
+      <section class="settings-section">
+        <div class="settings-section__head">
+          <div>
+            <h2 class="settings-section__title">弦号提示</h2>
+            <p class="settings-section__desc">“自动”按关卡配置。显示弦号时，指板题只认该弦上的位置。</p>
+          </div>
+        </div>
+        <div class="option-grid">
+          ${option('stringHint', 'auto', '自动', '按关卡')}
+          ${option('stringHint', 'always', '总是显示', '①–⑥')}
+          ${option('stringHint', 'never', '从不显示', '隐藏')}
+        </div>
+      </section>
+      </details>
+      ${group('visual','指板与显示',[settings.boardOrientation==='vertical'?'竖向':'横向',mode[settings.display]||'音名和唱名',settings.accidentalStyle==='sharp'?'升号':'降号',palette].join(' · '))}
       <section class="settings-section orientation">
         <div class="settings-section__head"><div>
           <h2 class="settings-section__title">指板方向</h2>
@@ -742,7 +769,6 @@ function renderSettings() {
           ${option('display', 'both', '同时', 'E · mi')}
         </div>
       </section>
-
       <section class="settings-section">
         <div class="settings-section__head">
           <div>
@@ -755,21 +781,6 @@ function renderSettings() {
           ${option('accidentalStyle', 'flat', '降号', `${flatPreview.name} · ${flatPreview.solfege}`)}
         </div>
       </section>
-
-      <section class="settings-section">
-        <div class="settings-section__head">
-          <div>
-            <h2 class="settings-section__title">弦号提示</h2>
-            <p class="settings-section__desc">“自动”按关卡配置。显示弦号时，指板题只认该弦上的位置。</p>
-          </div>
-        </div>
-        <div class="option-grid">
-          ${option('stringHint', 'auto', '自动', '按关卡')}
-          ${option('stringHint', 'always', '总是显示', '①–⑥')}
-          ${option('stringHint', 'never', '从不显示', '隐藏')}
-        </div>
-      </section>
-
       <section class="settings-section">
         <div class="settings-section__head">
           <div>
@@ -785,19 +796,21 @@ function renderSettings() {
           </label>
         </div>
       </section>
-
-      <section class="settings-section">
-        <div class="switch-row">
-          <div>
-            <h2 class="settings-section__title">解锁全部练习模式</h2>
-            <p class="settings-section__desc">练习模式：跳过解锁条件，自由进入任意关卡。</p>
-          </div>
-          <button class="switch" role="switch" aria-checked="${settings.unlockAll}" aria-label="解锁全部练习模式" data-action="toggle-unlock">
-            <span class="switch__knob"></span>
-          </button>
-        </div>
+      </details>
+      ${group('daily-settings','每日目标','每天 '+settings.dailyGoal+' 题')}
+      <section class="learning-card">每日目标
+        <div class="goal-options">${[5,10,20].map(n => `<button class="btn btn--${state.settings.dailyGoal === n ? 'filled' : 'tonal'}" aria-pressed="${state.settings.dailyGoal === n}" data-action="set-setting" data-key="dailyGoal" data-value="${n}">${n}题</button>`).join('')}</div>
       </section>
-
+      </details>
+      ${group('help','学习帮助','重看新手引导 · 识谱说明')}
+      <section class="settings-section">
+        <button class="btn btn--tonal btn--block" data-action="guide">重看新手引导</button>
+        <strong>音符旁的圈③是什么意思？</strong>
+        <div id="help-staff"></div>
+        <p>圈③表示在第 3 弦弹奏。这个 G（sol）用空弦，不用按品。</p>
+      </section>
+      </details>
+      ${group('about-data','数据与关于','导入、导出、重置 · '+(isOfflineReady()?'离线可用':'查看离线状态'))}
       <section class="settings-section">
         <div class="settings-section__head">
           <div>
@@ -816,9 +829,7 @@ function renderSettings() {
         </div>
         <p class="settings-hint">备份是一个 JSON 文件，包含设置与全部熟练度。换手机或清缓存前导出一份，导入会覆盖当前进度。</p>
       </section>
-
       ${renderPhoneSection()}
-
       <section class="settings-section">
         <div class="settings-section__head">
           <div>
@@ -840,7 +851,19 @@ function renderSettings() {
           <p><strong>作者：</strong>南 · 一个拿 AI 做实验的吉他手 · <a href="${AUTHOR_X_URL}" target="_blank" rel="noopener">X @nan_chen618</a></p>
         </div>
       </section>
+      </details>
     </div>`;
+  for (const item of view.querySelectorAll('details')) {
+    item.ontoggle = () => {
+      if (!item.open) return;
+      for (const other of view.querySelectorAll('details[open]')) if (other!==item) other.open=false;
+      if(item.getBoundingClientRect().top < 64) item.scrollIntoView({block:'start'});
+    };
+  }
+  drawStaff($('#help-staff'),makeNote(3,0).pitch,{
+    width:344,height:150,staveY:15,noteStartX:200,showStringBadge:true,stringNumber:3,
+    ariaLabel:'第 3 弦空弦 G，固定唱名 sol',
+  });
 }
 
 /* ---------- 答题页 ---------- */
@@ -2043,9 +2066,9 @@ function showGuide() {
   const pages = [
     ['跟着音符往上走', '五条线，四个间，都从下往上数。', '轻点谱面，让音符向上跳一格'],
     ['给唱名找个搭档', '上面是唱名，下面是对应的音名。', '点一块积木，看看它的搭档'],
-    ['在指板上按一按', '1 弦最细，6 弦最粗。空弦就是不按弦。', '切换空弦和 1 品，看看按弦点的变化'],
+    ['在指板上按一按', '1 弦最细，6 弦最粗。空弦就是不按弦。', '点任意一格，从琴枕' + (state.settings.boardOrientation==='vertical'?'向下':'向右') + '数品'],
   ];
-  const green = '#336a55';
+  const green = 'var(--primary-strong)';
   const gold = '#ffcd6d';
   const repeat = (count, draw) => Array.from({length:count}, (_, i) => draw(i)).join('');
   const label = (x,y,value,color=green) =>
@@ -2069,7 +2092,7 @@ function showGuide() {
         line('M50 '+(212-40*i)+'h200',green,step===2*i?4:2) +
         label(26,218-i*40,'第'+(i+1)+'线') +
         (i<4 ? label(274,198-i*40,'第'+(i+1)+'间','#805007') : '')) +
-        '<path d="M77 212L221 52" stroke="#b6cfc2" stroke-dasharray="2 6"/>' +
+        '<path d="M77 212L221 52" stroke="var(--primary-outline)" stroke-dasharray="2 6"/>' +
         repeat(9,i=>`<ellipse cx="${77+18*i}" cy="${212-20*i}" rx="6" ry="5"
           fill="${i%2?gold:green}" opacity="${i > step ? 0.25 : 1}"/>`) +
         `<g transform="translate(${x} ${y})">
@@ -2101,38 +2124,32 @@ function showGuide() {
   }
 
   function fretboard(card, status) {
-    const board = document.createElement('button');
-    board.className = 'illustration';
+    const board = document.createElement('div');
+    board.className = 'guide-board';
     card.prepend(board);
-    status.removeAttribute('role');
-    status.innerHTML = '<button>空弦 · 0 品</button><button>2 弦 · 1 品</button>';
-    const [open, pressed] = status.children;
-    function select(stopped) {
-      open.setAttribute('aria-pressed',!stopped);
-      pressed.setAttribute('aria-pressed',stopped);
-      const vertical = state.settings.boardOrientation==='vertical';
-      board.setAttribute('aria-label', '从琴枕向'+(vertical?'下':'右')+'往琴身数品。当前是 2 弦'+(stopped?' 1 品，切换到空弦':'空弦，切换到 1 品'));
-      board.innerHTML = vertical ? diagram(
-        '<rect x="42" y="78" width="216" height="156" rx="6" fill="#f5f2e7"/>' +
-        ['空弦','1 品','2 品','3 品'].map((n,i)=>label(20,57+52*i,n)+
-          line('M42 '+(78+52*i)+'H258',i?'#b9b7a8':green,i?3:8)).join('') +
-        repeat(6,i=>label(240-36*i,20,(i+1)+'弦')+line('M'+(240-36*i)+' 31V234','#476157',1+i*.63)) +
-        `<circle cx="204" cy="52" r="${stopped?10:14}" stroke="${green}" stroke-width="${stopped?2:5}" fill="${stopped?'white':gold}"/>` +
-        (stopped ? `<circle cx="204" cy="105" r="14" stroke="${green}" stroke-width="6" fill="${gold}"/>` : '') +
-        label(280,83,'琴枕') + line('M280 99v118m-6 -7 6 7 6 -7',green) + label(150,256,'向下往琴身数品')) : diagram(
-
-        '<rect x="87" y="40" width="196" height="163" rx="6" fill="#f5f2e7"/>' +
-        ['空弦','1 品','2 品','3 品'].map((n,i)=>label([62,121,186,251][i],26,n)+
-          line('M'+(89+64*i)+' 40V203',i?'#b9b7a8':green,i?3:8)).join('') +
-        repeat(6,i=>label(22,57+i*28,(i+1)+'弦')+line('M44 '+(52+i*28)+'H282','#476157',1+i*.63)) +
-        `<circle cx="62" cy="80" r="${stopped?10:14}" stroke="${green}" stroke-width="${stopped?2:5}" fill="${stopped?'white':gold}"/>` +
-        (stopped ? `<circle cx="135" cy="80" r="14" stroke="${green}" stroke-width="6" fill="${gold}"/>` : '') +
-        label(89,227,'琴枕') + line('M121 221h145m-7 -6 7 6 -7 6',green) + label(199,248,'往琴身数品'));
-      board.onclick = () => select(!stopped);
-    }
-    open.onclick = () => select(false);
-    pressed.onclick = () => select(true);
-    select(true);
+    const direction = state.settings.boardOrientation==='vertical'?'向下':'向右';
+    const select = ({string,fret}) => {
+      const pitch = makeNote(string,fret,state.settings.accidentalStyle).pitch;
+      board.querySelector('.guide-dot')?.remove();
+      for (const hit of board.querySelectorAll('.fb-hit')) {
+        hit.setAttribute('aria-pressed',hit.dataset.positionKey==='s'+string+'f'+fret);
+      }
+      const hit = board.querySelector('[aria-pressed=true]');
+      const {x,y,width,height} = hit.getBBox();
+      const dot = document.createElementNS('http://www.w3.org/2000/svg','circle');
+      dot.setAttribute('class','guide-dot');
+      dot.setAttribute('cx',x+width/2);
+      dot.setAttribute('cy',y+height/2);
+      dot.setAttribute('r',10);
+      dot.setAttribute('fill',gold);
+      dot.setAttribute('stroke','var(--primary-strong)');
+      dot.setAttribute('stroke-width',5);
+      dot.setAttribute('pointer-events','none');
+      hit.after(dot);
+      status.textContent = string+' 弦 · '+(fret?fret+' 品':'空弦')+'　'+pitch.name.replace('#','♯').replace('b','♭')+' / '+pitch.solfege;
+    };
+    drawBoard(board,{onSelect:select,ariaLabel:'从琴枕'+direction+'数品，点任意位置'});
+    select({string:2,fret:1});
   }
 
   function finish(start) {
@@ -2143,7 +2160,7 @@ function showGuide() {
   }
   function page(i) {
     const [title, text, hint] = pages[i];
-    dialog.innerHTML = `<div><header><img alt="" src="./icons/icon-b.svg">新手引导　${i+1} / 3<button id="skip">跳过</button></header>
+    dialog.innerHTML = `<div><header>${icon('logo')}新手引导　${i+1} / 3<button id="skip">跳过</button></header>
       <section aria-hidden="true">${repeat(3,k=>`<i class="${k<=i?'done':''}"></i>`)}</section></div>
       <div><h2 id="guide-title" tabindex="-1">${title}</h2><p>${text}</p></div>
       <div><article><footer role="status" aria-atomic="true"></footer></article><aside>${hint}</aside></div>

@@ -45,7 +45,7 @@ try {
     await page.evaluate(()=>localStorage.setItem('gsf:progress:v1',JSON.stringify({notes:{w64:{level:3,correct:2}}})));
     root = resolve('dist');
     await page.evaluate(async()=>{await (await navigator.serviceWorker.ready).update()});
-    await page.locator("#snackbar button").click();
+    await Promise.all([page.waitForEvent("load"), page.locator("#snackbar button").click()]);
     await page.waitForSelector('.drawers');
     assert.ok(await page.evaluate(async()=>!!(await caches.match('./js/classical-session.js'))));
     assert.ok(await page.evaluate(async()=>!!(await caches.match('./icons/icon-b-192.png'))));
@@ -62,6 +62,7 @@ try {
   const snapshot = exportSnapshot(normalizeSettings(null), normalizeProgress({notes:{w64:{level:3,correct:2}}}));
   delete snapshot.classical;
   snapshot.formatVersion=1;
+  delete snapshot.settings.referenceLabel;
   delete snapshot.settings.dailyGoal;
   delete snapshot.settings.guided;
   delete snapshot.progress.daily;
@@ -71,7 +72,7 @@ try {
   await click('[data-dialog-confirm]');
   await page.waitForFunction(()=>window.__gsf.progress.notes.w64?.level===3);
   await nav(2);
-  await action('guide');
+  await click('#help summary'); await action('guide');
   for(let i=0;i<3;i++) await click('#advance');
   await page.waitForSelector('#quiz-staff svg');
   const ax = await page.locator('#quiz-staff').ariaSnapshot();
@@ -99,11 +100,11 @@ try {
   await page.reload();
   await page.waitForSelector('#daily');
   assert.match(await page.innerText('#daily'),/3\/10/);
-  await nav(2); await click('[data-key=dailyGoal][data-value="5"]');
+  await nav(2); await click('#daily-settings summary'); await click('[data-key=dailyGoal][data-value="5"]');
   await nav(0);
   assert.match(await page.innerText('#daily'),/3\/5/);
   for (const mode of ['name','fretboard']) {
-    await nav(2); await click('[data-key=answerMode][data-value='+mode+']');
+    await nav(2); await click('#practice summary'); await click('[data-key=answerMode][data-value='+mode+']');
     await nav(0); await click('.level-card[data-level="p1-upper"]');
     const miss = mode==='name'?wrong:()=>click('.fb-hit[data-string="6"]');
     await miss();

@@ -177,11 +177,12 @@ test('提示后两次升一级，看答案记录错题，备份保留明细', ()
   assert.deepEqual([saved.hinted, saved.correct, saved.viewed, saved.wrong], [2,2,1,1]);
 });
 
-test('旧偏好保留音名，新备份记忆抽屉和方向', () => {
+test('旧偏好保留音名，新备份记忆抽屉、方向和参考图标注', () => {
   const old = normalizeSettings({version:2, answerMode:'name'});
   assert.equal(old.answerMode,'name');
   assert.equal(old.homeMode,'single');
   assert.equal(old.boardOrientation,'horizontal');
-  const settings = {...old,homeMode:'duet',boardOrientation:'vertical'};
+  assert.equal(old.referenceLabel,'name');
+  const settings = {...old,homeMode:'duet',boardOrientation:'vertical',referenceLabel:'solfege'};
   assert.deepEqual(parseSnapshot(JSON.stringify(exportSnapshot(settings,{}))).settings,settings);
 });

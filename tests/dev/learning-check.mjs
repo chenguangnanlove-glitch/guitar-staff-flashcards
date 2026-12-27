@@ -204,6 +204,7 @@ await page.locator('#bottom-nav [data-route="#/settings"]').click();
 await page.waitForSelector('.settings-screen');
 await page.waitForTimeout(300);
 
+await page.click('#about-data summary');
 const downloadPromise = page.waitForEvent('download', { timeout: 8000 });
 await page.locator('[data-action="export-data"]').click();
 const download = await downloadPromise;

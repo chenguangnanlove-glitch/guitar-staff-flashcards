@@ -86,6 +86,7 @@ try {
     for (const mode of ['name','solfege']) {
       await page.locator('.nav-item').last().click();
       await page.locator('[data-dialog-confirm]').click();
+      await page.click('#practice summary');
       await page.locator('[data-key=answerMode][data-value='+mode+']').click();
       await page.locator('.nav-item').first().click();
       await page.locator('.hero [data-action=start-level]').click();
