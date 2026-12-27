@@ -60,6 +60,7 @@ async function inspect(label, url, deviceOptions, screenshotName) {
   });
 
   await page.goto(url, { waitUntil: 'networkidle' });
+  await page.locator("#skip").click();
   await page.waitForSelector('.home-screen', { timeout: 15000 });
   await page.waitForTimeout(700);
 
@@ -82,6 +83,7 @@ async function inspect(label, url, deviceOptions, screenshotName) {
   };
 
   await page.locator('.answer-btn').first().click();
+  if (await page.locator(".retry-hint").count()) await page.locator(".answer-btn").first().click();
   await page.waitForSelector('.feedback');
   await page.waitForTimeout(300);
   const feedback = {
@@ -99,7 +101,7 @@ async function inspect(label, url, deviceOptions, screenshotName) {
   await page.waitForTimeout(300);
   const settings = {
     phoneSection: await page.locator('#lan-url').count(),
-    lanUrlText: await page.locator('#lan-url').textContent().catch(() => null),
+    lanUrlText: await page.locator('#lan-url').count() ? await page.locator('#lan-url').textContent() : null,
     offlineChip: await page.locator('.chip--warn').count(),
   };
 

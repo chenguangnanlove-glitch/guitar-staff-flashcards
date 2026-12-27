@@ -688,7 +688,7 @@ function isWeakEntry(entry) {
  * @returns {Array<{pitchKey:string, writtenMidi:number, level:number,
  *   correct:number, wrong:number, accuracy:number, lastSeenAt:number, note:object}>}
  */
-function getWeakestPitches(progress, settings, limit = 12) {
+function getWeakestPitches(progress, settings, limit = 12, include = isWeakEntry) {
   const pool = getLevelPool(
     LEVEL_BY_ID['full-chromatic'] || LEVELS[LEVELS.length - 1],
     settings.accidentalStyle,
@@ -697,7 +697,7 @@ function getWeakestPitches(progress, settings, limit = 12) {
   for (const note of pool) {
     if (seen.has(note.pitchKey)) continue;
     const entry = progress?.notes?.[note.pitchKey];
-    if (!isWeakEntry(entry)) continue;
+    if (!include(entry)) continue;
     const attempts = entry.correct + entry.wrong;
     seen.set(note.pitchKey, {
       pitchKey: note.pitchKey,
@@ -783,6 +783,8 @@ const SETTINGS_VERSION = 2;
 
 const DEFAULT_SETTINGS = Object.freeze({
   version: SETTINGS_VERSION,
+  guided: false,
+  dailyGoal: 10,
   answerMode: 'solfege', // name | solfege | fretboard（v2 起默认唱名）
   display: 'both', // name | solfege | both
   accidentalStyle: 'sharp', // sharp | flat
@@ -862,6 +864,8 @@ function normalizeSettings(raw) {
   }
   return {
     version: SETTINGS_VERSION,
+    guided: source.guided === true,
+    dailyGoal: [5, 10, 20].includes(Number(source.dailyGoal)) ? Number(source.dailyGoal) : 10,
     answerMode,
     display: DISPLAYS.has(source.display) ? source.display : DEFAULT_SETTINGS.display,
     accidentalStyle: ACCIDENTAL_STYLE_VALUES.has(source.accidentalStyle)
@@ -911,6 +915,8 @@ function normalizeNoteEntry(entry, now = Date.now()) {
   const legacyDue = lastSeenAt ? lastSeenAt + reviewIntervalMs(level) : 0;
   return {
     level,
+    hinted: Math.max(0, Number(source.hinted) || 0),
+    viewed: Math.max(0, Number(source.viewed) || 0),
     correct: Math.max(0, Number(source.correct) || 0),
     wrong: Math.max(0, Number(source.wrong) || 0),
     firstSeenAt: Number(source.firstSeenAt) || (lastSeenAt || now),
@@ -937,10 +943,19 @@ function normalizeLevelEntry(entry) {
   };
 }
 
+function todayPractice(progress, date = new Date()) {
+  const day = [date.getFullYear(), date.getMonth() + 1, date.getDate()].join('-');
+  if (progress.daily?.day !== day) progress.daily = { day, count: 0 };
+  return progress.daily;
+}
+
 function normalizeProgress(raw) {
   const source = raw && typeof raw === 'object' ? raw : {};
   const now = Date.now();
   const progress = createProgress();
+  if (source.daily?.day === todayPractice(progress).day && Number.isSafeInteger(source.daily.count)) {
+    progress.daily.count = Math.max(0, source.daily.count);
+  }
 
   if (source.notes && typeof source.notes === 'object') {
     for (const [key, entry] of Object.entries(source.notes)) {
@@ -1011,9 +1026,12 @@ function ensurePosition(progress, positionKey) {
 }
 
 /** 只更新熟练度和到期时间，不改统计；供 notes / positions 共用。 */
-function applyAnswer(entry, correct, at) {
+function applyAnswer(entry, correct, at, { hinted, viewed } = {}) {
+  if (viewed) entry.viewed += 1;
+  if (correct && hinted) entry.hinted += 1;
   if (correct) {
-    entry.level = clampLevel(entry.level + 1);
+    // 每两次提示后答对升一级，保留整数间隔表。
+    if (!hinted || entry.hinted % 2 === 0) entry.level = clampLevel(entry.level + 1);
     entry.correct += 1;
     entry.lastResult = 'correct';
   } else {
@@ -1031,18 +1049,18 @@ function applyAnswer(entry, correct, at) {
  * 记录一次音高作答（音名 / 唱名 / 指板题都会调用）。
  * 答对：1 → 2 → … → 5（最高 5）；答错：降一级，最低 1。
  */
-function recordNoteAnswer(progress, noteKey, correct, at = Date.now()) {
+function recordNoteAnswer(progress, noteKey, correct, at = Date.now(), detail) {
   const note = ensureNote(progress, noteKey);
-  return applyAnswer(note, correct, at);
+  return applyAnswer(note, correct, at, detail);
 }
 
 /**
  * 记录一次指板位置作答。
  * 这是独立于音高的维度：同一个音在第 3 品和第 8 品算两次不同的练习。
  */
-function recordPositionAnswer(progress, positionKey, correct, at = Date.now()) {
+function recordPositionAnswer(progress, positionKey, correct, at = Date.now(), detail) {
   const position = ensurePosition(progress, positionKey);
-  return applyAnswer(position, correct, at);
+  return applyAnswer(position, correct, at, detail);
 }
 
 function recordGroupResult(progress, {
@@ -1367,6 +1385,8 @@ class QuizSession {
     this.queue = deck.cards;
     this.total = deck.total;
     this.dueCount = deck.dueCount;
+    this.hinted = 0;
+    this.viewed = 0;
     this.firstCorrect = 0;
     this.firstAttempts = 0;
     this.attempts = 0;
@@ -1494,6 +1514,8 @@ class QuizSession {
       focus: this.focus,
       total: this.total,
       dueCount: this.dueCount,
+      hinted: this.hinted,
+      viewed: this.viewed,
       firstCorrect: this.firstCorrect,
       accuracy: this.total ? this.firstCorrect / this.total : 0,
       avgMs: this.firstElapsedCount ? this.firstElapsedTotal / this.firstElapsedCount : 0,
@@ -1602,7 +1624,7 @@ function renderStaff(container, pitch, options = {}) {
     stringNumber = null,
     state = 'neutral',
     compact = false,
-    ariaLabel = '高音谱表上的一个音符',
+    ariaLabel = '五线谱上的一个音符',
     tone = 'neutral',
   } = options;
 
@@ -1664,6 +1686,7 @@ function renderStaff(container, pitch, options = {}) {
     createBadge(svg, noteX + 34, noteY, stringNumber, state === 'neutral' ? tone : state);
   }
 
+  for (const child of svg.children) child.setAttribute('aria-hidden', 'true');
   return { svg, note, stave };
 }
 
@@ -1676,7 +1699,7 @@ function staffAriaDescription(pitch, { showString = false, stringNumber = null, 
   if (reveal) {
     return `高音谱表：${pitch.fullName}，${describeDiatonicStep(pitch.diatonicStep)}${ledgerText}${stringText}`;
   }
-  return `高音谱表上的一个音符：${describeDiatonicStep(pitch.diatonicStep)}${ledgerText}${stringText}`;
+  return '五线谱上的一个音符';
 }
 
 // ---------- js/fingerboard.js ----------
@@ -1910,7 +1933,7 @@ function renderFingerboard(container, options = {}) {
       y1: y,
       x2: boardRight,
       y2: y,
-      class: `fb-string${hintString === stringNumber ? ' is-hinted' : ''}`,
+      class: `fb-string${disabled && targetPositions.length && !targetPositions.some(p => p.string === stringNumber) ? " is-muted" : ""}${hintString === stringNumber ? " is-hinted" : ""}`,
     }));
     svg.appendChild(textEl(CIRCLED_NUMBERS[stringNumber], {
       x: 12,
@@ -1940,11 +1963,11 @@ function renderFingerboard(container, options = {}) {
 
       if (isTarget) {
         svg.appendChild(svgEl('circle', {
-          cx: x, cy: y, r: layout.ringRadius,
+          cx: x, cy: y, r: layout.ringRadius + 2,
           class: 'fb-target-ring',
         }));
         svg.appendChild(svgEl('circle', {
-          cx: x, cy: y, r: 6,
+          cx: x, cy: y, r: 9,
           class: 'fb-target-dot',
         }));
       }
@@ -2441,6 +2464,7 @@ function parseRoute() {
       return { name: 'home' };
     }
   }
+  if (hash === '#/mistakes') return { name: 'mistakes' };
   if (hash === '#/settings') return { name: 'settings' };
   if (hash === '#/result') return { name: 'result' };
   return { name: 'home' };
@@ -2524,16 +2548,14 @@ function renderAppBar({ title, subtitle = '', back = false, actions = '' }) {
 
 function renderBottomNav(active) {
   const nav = $('#bottom-nav');
-  document.body.classList.toggle('nav-hidden', !active);
-  if (!active) {
-    nav.hidden = true;
-    nav.innerHTML = '';
-    return;
-  }
+  const count = mistakes().length;
   nav.hidden = false;
   nav.innerHTML = `
     <button class="nav-item ${active === 'home' ? 'is-active' : ''}" data-action="navigate" data-route="#/" ${active === 'home' ? 'aria-current="page"' : ''}>
       ${icon('home')}<span>关卡</span>
+    </button>
+    <button class="nav-item ${active === 'mistakes' ? 'is-active' : ''}" data-action="navigate" data-route="#/mistakes" ${active === 'mistakes' ? 'aria-current="page"' : ''}>
+      ${icon('target')}<span>错题本</span>${count ? `<b class="badge">${count}</b>` : ''}
     </button>
     <button class="nav-item ${active === 'settings' ? 'is-active' : ''}" data-action="navigate" data-route="#/settings" ${active === 'settings' ? 'aria-current="page"' : ''}>
       ${icon('settings')}<span>设置</span>
@@ -2541,6 +2563,29 @@ function renderBottomNav(active) {
 }
 
 /* ---------- 首页 ---------- */
+
+function mistakes(limit = Infinity) {
+  return getWeakestPitches(state.progress, state.settings, limit,
+    entry => entry?.wrong > 0 && (entry.level < MASTERY_LEVEL || entry.lastResult === 'wrong'));
+}
+
+function renderMistakes() {
+  renderAppBar({ title: '错题本' });
+  renderBottomNav('mistakes');
+  const items = mistakes();
+  $('#view').innerHTML = `<section class="screen">
+    ${items.length ? `<button class="btn btn--filled" data-action="start-focus">错题回炉</button>
+      <p>按音高记录，练到 ${MASTERY_LEVEL} 级后移出。</p>
+      ${items.map(({note, wrong}) => `<p class="learning-card">${esc(note.pitch.fullName)} · ${esc(note.pitch.solfege)}　错 ${wrong} 次</p>`).join('')}`
+    : '<p class="learning-card">暂时没有错题，继续保持</p>'}</section>`;
+}
+
+function goalMarkup() {
+  const { count } = todayPractice(state.progress);
+  const goal = state.settings.dailyGoal;
+  return `<strong>今日目标：练${goal}题</strong>　${count}/${goal} ${count >= goal ? '今日完成' : ''}
+    <progress aria-label="今日进度" max="${goal}" value="${Math.min(count, goal)}"></progress>`;
+}
 
 function renderHome() {
   const overall = getOverallMastery(state.progress, state.settings);
@@ -2565,14 +2610,14 @@ function renderHome() {
     : '';
 
   const practice = getPracticeSummary(state.progress, state.settings);
-  const weak = getWeakestPitches(state.progress, state.settings, 12);
+  const weak = mistakes();
   const weakPreview = weak.slice(0, 3).map((item) => item.note.pitch.name).join('、');
   // 只有真正答错过 / 反复没记住的音才进弱项（见 levels.js isWeakEntry），刚开始练不会出现。
-  const focusCard = weak.length >= 3
+  const focusCard = weak.length > 0
     ? `<button class="focus-card" data-action="start-focus">
         <span class="focus-card__icon" aria-hidden="true">${icon('target')}</span>
         <span class="focus-card__main">
-          <span class="focus-card__title">弱项练习 · ${weak.length} 个音</span>
+          <span class="focus-card__title">错题回炉 · ${weak.length} 个音</span>
           <span class="focus-card__desc">${esc(weakPreview)}${weak.length > 3 ? ' 等' : ''}容易出错，专门练一组巩固</span>
         </span>
         <span class="focus-card__chevron" aria-hidden="true">${icon('arrowRight')}</span>
@@ -2606,6 +2651,7 @@ function renderHome() {
         ${installButton}
       </section>
 
+      <section id="daily" class="learning-card">${goalMarkup()}</section>
       ${focusCard}
 
       <section class="section">
@@ -2761,6 +2807,10 @@ function renderSettings() {
   const view = $('#view');
   view.innerHTML = `
     <div class="screen settings-screen">
+      <button class="btn btn--tonal" data-action="guide">重看新手引导</button>
+      <section class="learning-card">每日目标
+        <div class="goal-options">${[5,10,20].map(n => `<button class="btn btn--${state.settings.dailyGoal === n ? 'filled' : 'tonal'}" aria-pressed="${state.settings.dailyGoal === n}" data-action="set-setting" data-key="dailyGoal" data-value="${n}">${n}题</button>`).join('')}</div>
+      </section>
       <section class="settings-section">
         <div class="settings-section__head">
           <div>
@@ -2898,7 +2948,7 @@ const FOCUS_LEVEL_ID = 'focus';
  * 只用用户练过的音高，不会突然冒出完全没接触过的音。
  */
 function buildFocus(limit = 12) {
-  const weak = getWeakestPitches(state.progress, state.settings, limit);
+  const weak = mistakes(limit);
   if (weak.length === 0) return null;
   const base = LEVEL_BY_ID['full-chromatic'] || LEVELS[LEVELS.length - 1];
   const weakKeys = new Set(weak.map((item) => item.pitchKey));
@@ -3054,7 +3104,7 @@ function renderQuiz() {
   }
   if (!feedback && card.isRetry) chips.push('<span class="chip chip--warn">再练一次</span>');
   if (feedback) {
-    chips.push(`<span class="chip chip--neutral">${feedback.correct ? '已答对' : '已看答案'}</span>`);
+    chips.push(`<span class="chip chip--neutral">${feedback.correct ? '已答对' : feedback.viewed ? '已看答案' : '答错了'}</span>`);
   }
 
   renderAppBar({
@@ -3062,8 +3112,8 @@ function renderQuiz() {
     subtitle: `第 ${currentNumber} / ${session.total} 张`,
     back: true,
   });
-  renderBottomNav(null);
-  $('#view').classList.add('view--no-nav');
+  renderBottomNav('home');
+
 
   const answerArea = feedback ? renderFeedback(feedback) : renderAnswerArea(card, level);
   const staffAria = staffAriaDescription(card.note.pitch, {
@@ -3092,8 +3142,9 @@ function renderQuiz() {
       <div class="prompt-row"><p class="prompt">${prompt}</p></div>
       <div class="chip-row">${chips.join('')}</div>
 
+      ${!feedback && card.hint ? `<strong class="retry-hint">${esc(card.hint.text)}</strong>` : ''}
       ${answerArea}
-      <div class="sr-only" id="quiz-live" aria-live="polite"></div>
+      ${feedback ? '' : '<button class="btn btn--tonal" data-action="reveal">直接看答案</button>'}
     </div>`;
 
   drawStaff($('#quiz-staff'), card.note.pitch, {
@@ -3143,7 +3194,8 @@ function renderQuiz() {
         });
       }
     }
-    session.markShown();
+    $('#quiz-live').textContent = card.hint?.text || '';
+    if (!card.hint) session.markShown();
   }
 }
 
@@ -3166,7 +3218,7 @@ function renderAnswerArea(card, level) {
       </div>`;
   }
 
-  const choices = pitchClassChoices(level.naturalsOnly, state.settings.accidentalStyle);
+  const choices = card.hint?.choices || pitchClassChoices(level.naturalsOnly, state.settings.accidentalStyle);
   const buttons = choices.map((choice) => {
     const label = state.settings.answerMode === 'solfege' ? choice.solfege : choice.label;
     return `<button class="answer-btn ${state.settings.answerMode === 'solfege' ? 'answer-btn--solfege' : ''}"
@@ -3179,7 +3231,7 @@ function renderAnswerArea(card, level) {
 function renderFeedback(feedback) {
   const card = feedback.card;
   const pitch = card.note.pitch;
-  const title = feedback.correct ? '答对了' : '正确答案';
+  const title = feedback.correct ? (feedback.hinted ? '提示后答对' : '答对了') : feedback.viewed ? '已看答案' : '正确答案';
   const answer = answerMarkup(pitch);
   const detailParts = [
     card.note.positionLabel,
@@ -3241,18 +3293,45 @@ function setLiveFeedback(feedback) {
   const live = $('#quiz-live');
   if (!live) return;
   const card = feedback.card;
-  const answer = getDisplayAnswer(card.note.pitch);
-  const label = answer.sub ? `${answer.main}，${answer.sub}` : answer.main;
-  live.textContent = feedback.correct
-    ? `答对了。${card.note.positionLabel}，${label}。`
-    : `答错了。正确答案是 ${label}，${card.note.positionLabel}。`;
+  const { pitch, string, fret } = card.note;
+  const result = feedback.correct ? (feedback.hinted ? '提示后答对' : '答对了') : feedback.viewed ? '已看答案' : '答错了';
+  live.textContent = `${result}，${pitch.name}，${pitch.solfege}，${string}弦${fret ? fret + '品' : '空弦'}`;
+}
+
+function retryHint(card, level, selection) {
+  if (state.settings.answerMode === 'fretboard') {
+    return { text: (card.note.string <= 3 ? '在1到3弦里面找' : '在4到6弦里面找') + '，再选一次' };
+  }
+  const all = pitchClassChoices(level.naturalsOnly, state.settings.accidentalStyle);
+  const answer = card.note.pitch.pitchClass;
+  const rest = all.filter(c => c.pitchClass !== answer && c.pitchClass !== selection);
+  const ids = [answer];
+  while (ids.length < 3) ids.push(rest.splice(Math.floor(Math.random() * rest.length), 1)[0].pitchClass);
+  const choices = all.filter(c => ids.includes(c.pitchClass));
+  const labels = choices.map(c => state.settings.answerMode === 'solfege' ? c.solfege : c.label);
+  return { choices, text: `在 ${labels.join('、')} 里面想想，再选一次` };
 }
 
 function handleAnswer(selection) {
-  if (!state.session || state.feedback) return;
+  if (!state.session?.current || state.feedback) return;
+  const { current: card, level } = state.session;
+  const correct = state.settings.answerMode === 'fretboard'
+    ? checkFingerboardAnswer(card, level, selection)
+    : selection === card.note.pitch.pitchClass;
+  if (selection !== null && !correct && !card.hint) {
+    card.hint = retryHint(card, level, selection);
+    renderPreserveScroll();
+    return;
+  }
   const outcome = state.session.answer(selection);
-  const card = outcome.card;
-  recordNoteAnswer(state.progress, card.note.pitchKey, outcome.correct);
+  outcome.hinted = Boolean(card.hint);
+  outcome.viewed = selection === null;
+  delete card.hint;
+  if (outcome.hinted && correct) state.session.hinted += 1;
+  if (outcome.viewed) state.session.viewed += 1;
+  todayPractice(state.progress).count += 1;
+  const at = Date.now();
+  recordNoteAnswer(state.progress, card.note.pitchKey, outcome.correct, at, outcome);
 
   // 指板题额外记录「位置」维度：同音异位是两次不同的练习。
   if (state.settings.answerMode === 'fretboard') {
@@ -3260,7 +3339,7 @@ function handleAnswer(selection) {
       ? selection.string
       : card.note.string;
     const positionKey = `w${card.note.writtenMidi}@${clickedString}`;
-    recordPositionAnswer(state.progress, positionKey, outcome.correct);
+    recordPositionAnswer(state.progress, positionKey, outcome.correct, at, outcome);
   }
 
   saveProgress(state.progress);
@@ -3365,8 +3444,8 @@ function renderResult() {
         : '慢一点也没关系，先看清谱上位置。';
 
   renderAppBar({ title: '本组结果', subtitle: level.title, back: true });
-  renderBottomNav(null);
-  $('#view').classList.add('view--no-nav');
+  renderBottomNav('home');
+
 
   const unlockBanner = newlyUnlockedLevel
     ? `<div class="unlock-banner">
@@ -3466,6 +3545,7 @@ function renderResult() {
         <div class="stat"><div class="stat__label">重做次数</div><div class="stat__value">${summary.retries}</div></div>
       </div>
 
+      <p>提示后答对 ${summary.hinted} 次 · 已看答案 ${summary.viewed} 次</p>
       ${gaveUpBlock}
 
       <section class="section">
@@ -3554,12 +3634,15 @@ function render({ scrollToTop = false, preserveScroll = false, focusView = false
   const previousScroll = window.scrollY;
   const route = parseRoute();
   state.route = route;
+  if (route.name !== 'quiz') $('#quiz-live').textContent = '';
   applyTheme(state.settings.primaryColor);
   $('#view').classList.remove('view--no-nav');
   $('#view').classList.toggle('view--no-enter', preserveScroll);
 
   if (route.name === 'quiz') {
     renderQuiz();
+  } else if (route.name === 'mistakes') {
+    renderMistakes();
   } else if (route.name === 'settings') {
     renderSettings();
   } else if (route.name === 'result') {
@@ -3740,7 +3823,10 @@ function onClick(event) {
   if (!target) return;
   const action = target.dataset.action;
 
+  if (action === 'guide') return showGuide();
+  if (action === 'reveal') return handleAnswer(null);
   if (action === 'navigate') {
+    if (state.route.name === 'quiz') return requestLeaveQuiz(target.dataset.route);
     navigate(target.dataset.route || '#/', { scrollToTop: true });
     return;
   }
@@ -3842,6 +3928,7 @@ function onClick(event) {
       state.feedback = null;
       applyTheme(state.settings.primaryColor);
       showSnackbar('全部数据已清除。');
+      showGuide();
       navigate('#/', { scrollToTop: true });
     });
     return;
@@ -3919,6 +4006,7 @@ async function importBackup(input) {
   if (!ok) return;
 
   try {
+    if (snapshot.settings) snapshot.settings.guided ||= state.settings.guided;
     applySnapshot(snapshot);
   } catch {
     showSnackbar('写入失败：浏览器可能禁用了本地存储。');
@@ -3988,7 +4076,7 @@ function onInput(event) {
  */
 function onKeyDown(event) {
   if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
-  if (document.querySelector('.dialog-backdrop')) return;
+  if (document.querySelector('.dialog-backdrop, #guide[open]')) return;
   const tag = event.target && event.target.tagName;
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
   if (event.target && event.target.isContentEditable) return;
@@ -4027,6 +4115,47 @@ function onBeforeUnload(event) {
 
 /* ---------- 启动 ---------- */
 
+function showGuide() {
+  const dialog = $('#guide');
+  const pages = [
+    ['从下往上数', '五条线从下往上数，夹在两条线中间的空白叫“间”。',
+      `<svg viewBox="0 0 300 168" role="img" aria-label="从下往上，第一线、第一间，直到第五线">
+        ${[1,2,3,4,5].map(n => `<path d="M60 ${186-34*n}h174" stroke="currentColor" stroke-width="2"/>
+          <text x="12" y="${191-34*n}">第${n}线</text>
+          ${n < 5 ? `<text x="244" y="${174-34*n}">第${n}间</text>` : ''}`).join('')}
+        <ellipse cx="110" cy="152" rx="11" ry="8"/><ellipse cx="183" cy="135" rx="11" ry="8"/>
+      </svg>`],
+    ['唱名和音名', '唱出左边的唱名，记住右边的音名。',
+      `<div class="syllables">${['do=C','re=D','mi=E','fa=F','sol=G','la=A','si=B'].map(x => `<b>${x}</b>`).join('')}</div>`],
+    ['认识吉他指板', '1 弦最细，6 弦最粗。不按弦就是空弦（0 品），从琴枕往琴身依次数第 1、2、3 品。',
+      `<svg viewBox="0 0 300 170" role="img" aria-label="上细下粗，向右增加品位">
+        ${[1,2,3,4,5,6].map(n => `<text x="5" y="${22+22*n}">${n}弦</text>
+          <path d="M40 ${17+22*n}H286" stroke="currentColor" stroke-width="${n*0.7}"/>`).join('')}
+        ${['空弦','1品','2品','3品'].map((x,i) => `<text x="${50+i*62}" y="18">${x}</text>
+          <path d="M${94+i*62} 29v128" stroke="currentColor" stroke-width="${i ? 2 : 6}"/>`).join('')}
+      </svg>`],
+  ];
+  function finish(start) {
+    state.settings.guided = true;
+    saveSettings(state.settings);
+    dialog.close();
+    if (start) startLevel(LEVELS[0].id);
+  }
+  function page(i) {
+    const [title, text, diagram] = pages[i];
+    dialog.innerHTML = `<small>新手引导 · ${i+1}/3</small><h2 id="guide-title" tabindex="-1">${title}</h2>
+      ${diagram}<p>${text}</p><div class="goal-options"><button class="btn" id="skip">跳过</button>
+      <button class="btn btn--filled" id="advance">${i === 2 ? '开始第1关' : '下一步'}</button></div>`;
+    $('#skip').onclick = () => finish(false);
+    $('#advance').onclick = () => i === 2 ? finish(true) : page(i+1);
+    $('#guide-title').focus();
+  }
+  dialog.setAttribute('aria-labelledby', 'guide-title');
+  dialog.oncancel = event => { event.preventDefault(); finish(false); };
+  dialog.showModal();
+  page(0);
+}
+
 async function boot() {
   if (appStarted) return;
   appStarted = true;
@@ -4057,6 +4186,17 @@ async function boot() {
   $('#boot').hidden = true;
   $('#app').hidden = false;
   render({ scrollToTop: true });
+
+  if (!state.settings.guided) showGuide();
+  const refreshDay = () => {
+    const daily = $('#daily');
+    if (daily && state.progress.daily?.day !== todayPractice(state.progress).day) {
+      daily.innerHTML = goalMarkup();
+      saveProgress(state.progress);
+    }
+  };
+  window.setInterval(refreshDay, 30000);
+  document.addEventListener('visibilitychange', refreshDay);
 
   // 只在显式带 ?e2e=1 时暴露状态，供本地真实浏览器验收读取当前题答案。
   if (new URLSearchParams(location.search).has('e2e')) {

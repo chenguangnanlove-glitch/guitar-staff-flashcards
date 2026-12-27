@@ -65,6 +65,7 @@ page.on('console', (message) => {
 
 await page.goto(`${ORIGIN}/?e2e=1`, { waitUntil: 'networkidle' });
 await page.waitForSelector('.home-screen');
+await page.locator("#skip").click();
 
 const state = () => page.evaluate(() => {
   const s = window.__gsf;
@@ -82,6 +83,7 @@ const results = {};
 await page.evaluate(() => localStorage.clear());
 await page.reload({ waitUntil: 'networkidle' });
 await page.waitForSelector('.home-screen');
+await page.locator("#skip").click();
 await page.waitForTimeout(400);
 
 results.homeWithoutHistory = {
@@ -127,6 +129,7 @@ while (guard < 40) {
   await page.evaluate((value) => {
     document.querySelector(`.answer-btn[data-value="${value}"]`)?.click();
   }, choice);
+  if (shouldWrong) await page.locator('[data-action="reveal"]').click();
   answered += 1;
   await page.waitForTimeout(40);
   guard += 1;
@@ -153,7 +156,7 @@ results.progressShape = {
 };
 
 // 2) 返回首页：应该出现弱项练习入口
-await page.locator('[data-action="navigate"][data-route="#/"]').click();
+await page.locator('[data-action="navigate"][data-route="#/"]').first().click();
 await page.waitForSelector('.home-screen');
 await page.waitForTimeout(300);
 results.homeWithHistory = {
@@ -179,6 +182,7 @@ if (await page.locator('.focus-card').count()) {
 // 4) 键盘快捷键：数字键答题、空格下一题
 await page.keyboard.press('1');
 await page.waitForTimeout(200);
+if (await page.locator(".retry-hint").count()) await page.keyboard.press("1");
 results.keyboardAfterDigit = await page.locator('.feedback').count();
 await page.keyboard.press(' ');
 await page.waitForTimeout(250);
@@ -220,6 +224,7 @@ await page.evaluate(() => localStorage.clear());
 // 重新加载到首页（当前 hash 可能是 #/settings）
 await page.goto(`${ORIGIN}/?e2e=1#/`, { waitUntil: 'networkidle' });
 await page.waitForSelector('.home-screen');
+if(await page.locator("#guide[open]").count()) await page.locator("#skip").click();
 await page.evaluate(() => {
   document.querySelector('#bottom-nav [data-route="#/settings"]').click();
 });

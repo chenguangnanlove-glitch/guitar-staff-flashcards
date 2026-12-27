@@ -85,6 +85,7 @@ page.on('console', (message) => {
 page.on('request', (request) => requests.push(request.url()));
 
 await page.goto(BASE, { waitUntil: 'networkidle' });
+await page.locator("#skip").click();
 await page.waitForSelector('.home-screen', { timeout: 15000 });
 await page.waitForTimeout(800);
 await page.screenshot({ path: resolve(shots, '01-home.png'), fullPage: true });
@@ -148,6 +149,7 @@ const wrongButtonIndex = await page.evaluate(() => {
   return buttons.findIndex((button) => Number(button.dataset.value) !== correct);
 });
 await page.locator('.answer-btn').nth(Math.max(0, wrongButtonIndex)).click();
+await page.evaluate(() => [...document.querySelectorAll(".answer-btn")].find(b => Number(b.dataset.value) !== window.__gsf.session.current.note.pitch.pitchClass).click());
 await page.waitForSelector('.feedback');
 await page.waitForTimeout(700);
 await page.screenshot({ path: resolve(shots, '03-feedback.png'), fullPage: true });
@@ -204,7 +206,7 @@ const result = {
 };
 
 // 设置页
-await page.locator('[data-action="navigate"][data-route="#/"]').click();
+await page.locator('[data-action="navigate"][data-route="#/"]').first().click();
 await page.waitForSelector('.home-screen');
 await page.locator('#bottom-nav [data-route="#/settings"]').click();
 await page.waitForSelector('.settings-screen');
@@ -236,6 +238,7 @@ const fretboard = {
 };
 
 await page.locator('.fb-hit[data-string="6"][data-fret="5"]').click();
+if (await page.locator(".retry-hint").count()) await page.locator('.fb-hit[data-string="6"][data-fret="5"]').click();
 await page.waitForSelector('.feedback');
 await page.waitForTimeout(500);
 await page.screenshot({ path: resolve(shots, '07-fretboard-feedback.png'), fullPage: true });

@@ -105,6 +105,7 @@ function assert(condition, message) {
 }
 
 const SETTINGS = {
+  guided: true,
   version: 2,
   display: 'both',
   accidentalStyle: 'sharp',
@@ -383,7 +384,7 @@ try {
     await page.evaluate(() => {
       localStorage.setItem('gsf:settings:v1', JSON.stringify({
         version: 2, answerMode: 'fretboard', display: 'both', accidentalStyle: 'sharp',
-        stringHint: 'auto', primaryColor: '#3d6b5c', unlockAll: true,
+        guided: true, stringHint: 'auto', primaryColor: '#3d6b5c', unlockAll: true,
       }));
     });
     await page.goto(`${BASE}?fb=${viewport.width}#/quiz/p1-upper`, { waitUntil: 'domcontentloaded' });
@@ -391,6 +392,7 @@ try {
     await page.waitForTimeout(350);
     const before = await measureQuiz(page);
     await page.locator('.fb-hit').first().click();
+    if (await page.locator('.retry-hint').count()) await page.locator('.fb-hit').first().click();
     await page.waitForSelector('#feedback-area', { timeout: 15000 });
     await page.waitForTimeout(400);
     const after = await measureQuiz(page);

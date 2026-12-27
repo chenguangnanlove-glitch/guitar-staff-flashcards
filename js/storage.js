@@ -33,6 +33,8 @@ export const SETTINGS_VERSION = 2;
 
 export const DEFAULT_SETTINGS = Object.freeze({
   version: SETTINGS_VERSION,
+  guided: false,
+  dailyGoal: 10,
   answerMode: 'solfege', // name | solfege | fretboard（v2 起默认唱名）
   display: 'both', // name | solfege | both
   accidentalStyle: 'sharp', // sharp | flat
@@ -112,6 +114,8 @@ export function normalizeSettings(raw) {
   }
   return {
     version: SETTINGS_VERSION,
+    guided: source.guided === true,
+    dailyGoal: [5, 10, 20].includes(Number(source.dailyGoal)) ? Number(source.dailyGoal) : 10,
     answerMode,
     display: DISPLAYS.has(source.display) ? source.display : DEFAULT_SETTINGS.display,
     accidentalStyle: ACCIDENTAL_STYLE_VALUES.has(source.accidentalStyle)
@@ -161,6 +165,8 @@ function normalizeNoteEntry(entry, now = Date.now()) {
   const legacyDue = lastSeenAt ? lastSeenAt + reviewIntervalMs(level) : 0;
   return {
     level,
+    hinted: Math.max(0, Number(source.hinted) || 0),
+    viewed: Math.max(0, Number(source.viewed) || 0),
     correct: Math.max(0, Number(source.correct) || 0),
     wrong: Math.max(0, Number(source.wrong) || 0),
     firstSeenAt: Number(source.firstSeenAt) || (lastSeenAt || now),
@@ -187,10 +193,19 @@ function normalizeLevelEntry(entry) {
   };
 }
 
+export function todayPractice(progress, date = new Date()) {
+  const day = [date.getFullYear(), date.getMonth() + 1, date.getDate()].join('-');
+  if (progress.daily?.day !== day) progress.daily = { day, count: 0 };
+  return progress.daily;
+}
+
 export function normalizeProgress(raw) {
   const source = raw && typeof raw === 'object' ? raw : {};
   const now = Date.now();
   const progress = createProgress();
+  if (source.daily?.day === todayPractice(progress).day && Number.isSafeInteger(source.daily.count)) {
+    progress.daily.count = Math.max(0, source.daily.count);
+  }
 
   if (source.notes && typeof source.notes === 'object') {
     for (const [key, entry] of Object.entries(source.notes)) {
@@ -261,9 +276,12 @@ export function ensurePosition(progress, positionKey) {
 }
 
 /** 只更新熟练度和到期时间，不改统计；供 notes / positions 共用。 */
-function applyAnswer(entry, correct, at) {
+function applyAnswer(entry, correct, at, { hinted, viewed } = {}) {
+  if (viewed) entry.viewed += 1;
+  if (correct && hinted) entry.hinted += 1;
   if (correct) {
-    entry.level = clampLevel(entry.level + 1);
+    // 每两次提示后答对升一级，保留整数间隔表。
+    if (!hinted || entry.hinted % 2 === 0) entry.level = clampLevel(entry.level + 1);
     entry.correct += 1;
     entry.lastResult = 'correct';
   } else {
@@ -281,18 +299,18 @@ function applyAnswer(entry, correct, at) {
  * 记录一次音高作答（音名 / 唱名 / 指板题都会调用）。
  * 答对：1 → 2 → … → 5（最高 5）；答错：降一级，最低 1。
  */
-export function recordNoteAnswer(progress, noteKey, correct, at = Date.now()) {
+export function recordNoteAnswer(progress, noteKey, correct, at = Date.now(), detail) {
   const note = ensureNote(progress, noteKey);
-  return applyAnswer(note, correct, at);
+  return applyAnswer(note, correct, at, detail);
 }
 
 /**
  * 记录一次指板位置作答。
  * 这是独立于音高的维度：同一个音在第 3 品和第 8 品算两次不同的练习。
  */
-export function recordPositionAnswer(progress, positionKey, correct, at = Date.now()) {
+export function recordPositionAnswer(progress, positionKey, correct, at = Date.now(), detail) {
   const position = ensurePosition(progress, positionKey);
-  return applyAnswer(position, correct, at);
+  return applyAnswer(position, correct, at, detail);
 }
 
 export function recordGroupResult(progress, {

@@ -26,10 +26,13 @@ const { window } = dom;
 
 globalThis.window = window;
 globalThis.document = window.document;
+delete globalThis.navigator;
 globalThis.navigator = window.navigator;
 globalThis.location = window.location;
 globalThis.history = window.history;
 globalThis.localStorage = window.localStorage;
+window.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+window.HTMLDialogElement.prototype.close = function () { this.open = false; };
 globalThis.HTMLElement = window.HTMLElement;
 globalThis.SVGElement = window.SVGElement;
 globalThis.Element = window.Element;
@@ -68,6 +71,8 @@ const sleep = (ms = 15) => new Promise((resolveSleep) => setTimeout(resolveSleep
 
 const appModule = await import('../js/app.js');
 await sleep(120);
+assert.ok(document.querySelector('#guide').open);
+document.querySelector('#skip').click();
 
 test('首页渲染出关卡、示例谱表与进度', () => {
   const view = document.querySelector('#view');
@@ -148,6 +153,7 @@ test('指板模式渲染 6 弦 4 品，并可作答', async () => {
   assert.equal(hits.length, 24);
   hits[0].dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
   await sleep();
+  document.querySelector('[data-action="reveal"]')?.click();
   assert.ok(document.querySelector('.feedback'));
   assert.ok(document.querySelector('.fb-target-ring'));
 });
@@ -176,6 +182,7 @@ test('升降号关卡：降号按钮与始终显示弦号', async () => {
   assert.equal(document.querySelectorAll('.string-badge').length, 1);
   document.querySelector('.answer-btn').click();
   await sleep();
+  document.querySelector('[data-action="reveal"]')?.click();
   assert.ok(document.querySelector('.feedback'));
 });
 
@@ -200,6 +207,7 @@ test('全指板指板题：0–12 品、78 个位置与横向滚动', async () =
   assert.ok(hit);
   hit.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
   await sleep();
+  document.querySelector('[data-action="reveal"]')?.click();
   assert.ok(document.querySelector('.feedback'));
   assert.ok(document.querySelector('.fb-target-ring'));
 });
@@ -269,3 +277,4 @@ test('连续全对把熟练度练到 3 级后解锁下一关', async () => {
     false,
   );
 });
+test.after(() => window.close());

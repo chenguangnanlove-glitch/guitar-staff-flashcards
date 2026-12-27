@@ -94,7 +94,7 @@ export function renderStaff(container, pitch, options = {}) {
     stringNumber = null,
     state = 'neutral',
     compact = false,
-    ariaLabel = '高音谱表上的一个音符',
+    ariaLabel = '五线谱上的一个音符',
     tone = 'neutral',
   } = options;
 
@@ -156,6 +156,7 @@ export function renderStaff(container, pitch, options = {}) {
     createBadge(svg, noteX + 34, noteY, stringNumber, state === 'neutral' ? tone : state);
   }
 
+  for (const child of svg.children) child.setAttribute('aria-hidden', 'true');
   return { svg, note, stave };
 }
 
@@ -168,5 +169,5 @@ export function staffAriaDescription(pitch, { showString = false, stringNumber =
   if (reveal) {
     return `高音谱表：${pitch.fullName}，${describeDiatonicStep(pitch.diatonicStep)}${ledgerText}${stringText}`;
   }
-  return `高音谱表上的一个音符：${describeDiatonicStep(pitch.diatonicStep)}${ledgerText}${stringText}`;
+  return '五线谱上的一个音符';
 }

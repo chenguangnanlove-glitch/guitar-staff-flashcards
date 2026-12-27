@@ -130,6 +130,7 @@ try {
   console.log('\n[桌面 · 首次访问]');
   await page.goto(BASE, { waitUntil: 'networkidle' });
   await waitForApp(page);
+  await page.locator("#skip").click();
 
   await check('副标题已改为「读谱 · 唱名 · 找位置」', async () => {
     const subtitle = await page.locator('.app-bar__subtitle').innerText();
@@ -158,6 +159,7 @@ try {
 
   await check('答一题后出现反馈与正确答案', async () => {
     await page.locator('.answer-btn').first().click();
+    if (await page.locator(".retry-hint").count()) await page.locator(".answer-btn").first().click();
     await page.waitForSelector('#feedback-area', { timeout: 10000 });
     const feedback = await page.locator('#feedback-area').innerText();
     assert(feedback.length > 0, '反馈区为空');
@@ -291,6 +293,7 @@ try {
   mobilePage.on('dialog', (dialog) => dialog.accept());
   await mobilePage.goto(BASE, { waitUntil: 'networkidle' });
   await waitForApp(mobilePage);
+  await mobilePage.locator("#skip").click();
 
   await check('手机视口无横向溢出', async () => {
     const overflow = await mobilePage.evaluate(() => (

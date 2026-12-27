@@ -1,0 +1,125 @@
+import { chromium } from 'playwright-core';
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { resolve, extname } from 'node:path';
+import assert from 'node:assert/strict';
+import { exportSnapshot, normalizeProgress, normalizeSettings } from '../../js/storage.js';
+
+let root = resolve(process.env.OLD_ROOT || 'dist');
+const server = createServer(async (req,res) => {
+  const path = new URL(req.url,'http://localhost').pathname;
+  const file = root + (path === '/' ? '/index.html' : path);
+  try {
+    const data = await readFile(file);
+    res.setHeader('Cache-Control','no-store');
+    res.setHeader('Content-Type',({'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png'})[extname(file)] || 'application/octet-stream');
+    res.end(data);
+  } catch { res.writeHead(404).end(); }
+});
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/chromium' });
+server.listen(0,'127.0.0.1');
+await new Promise(done => server.once('listening',done));
+try {
+  const page = await browser.newPage({viewport:{width:320,height:640}, timezoneId:'Asia/Shanghai'});
+  page.setDefaultTimeout(6000);
+  const errors = [];
+  page.on('pageerror',e => errors.push(e.message));
+  const click = s => page.locator(s).first().click();
+  const action = a => click('[data-action="'+a+'"]');
+  const nav = async n => {
+    assert.equal(await page.locator('.nav-item').count(),3);
+    await page.locator('.nav-item').nth(n).click();
+    if (await page.locator('[data-dialog-confirm]').count()) await click('[data-dialog-confirm]');
+  };
+  const answer = () => page.evaluate(()=>window.__gsf.session.current.note.pitch.pitchClass);
+  const wrong = async () => click('.answer-btn:not([data-value="'+await answer()+'"])');
+  const right = async () => click('.answer-btn[data-value="'+await answer()+'"]');
+  const url = 'http://127.0.0.1:'+server.address().port+'/?e2e=1';
+  await page.goto(url);
+  await page.waitForSelector('.hero');
+  await page.evaluate(async()=>{await navigator.serviceWorker.ready});
+  if (process.env.OLD_ROOT) {
+    await page.reload();
+    await page.waitForSelector('.hero');
+    await page.evaluate(()=>localStorage.setItem('gsf:progress:v1',JSON.stringify({notes:{w64:{level:3,correct:2}}})));
+    root = resolve('dist');
+    await page.evaluate(async()=>{await (await navigator.serviceWorker.ready).update()});
+    await page.locator("#snackbar button").click();
+    await page.waitForSelector('#skip');
+    assert.equal(await page.evaluate(()=>window.__gsf.progress.notes.w64.level),3);
+    console.log('old worker -> new worker and legacy progress OK');
+  }
+  await click('#skip');
+  await page.reload();
+  await page.waitForSelector('.hero');
+  assert.equal(await page.locator('#guide[open]').count(),0);
+  await nav(1);
+  assert.match(await page.innerText('#view'),/暂时没有错题/);
+  await nav(2);
+  const snapshot = exportSnapshot(normalizeSettings(null), normalizeProgress({notes:{w64:{level:3,correct:2}}}));
+  delete snapshot.settings.dailyGoal;
+  delete snapshot.settings.guided;
+  delete snapshot.progress.daily;
+  delete snapshot.progress.notes.w64.hinted;
+  delete snapshot.progress.notes.w64.viewed;
+  await page.setInputFiles('#import-file',{name:'legacy.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(snapshot))});
+  await click('[data-dialog-confirm]');
+  await page.waitForFunction(()=>window.__gsf.progress.notes.w64?.level===3);
+  await nav(2);
+  await action('guide');
+  for(let i=0;i<3;i++) await click('#advance');
+  await page.waitForSelector('#quiz-staff svg');
+  const ax = await page.locator('#quiz-staff').ariaSnapshot();
+  console.log(ax);
+  assert.equal(ax.trim(),'- img "五线谱上的一个音符"');
+  await wrong();
+  assert.equal(await page.locator('.answer-btn').count(),3);
+  assert.equal(await page.locator('.feedback').count(),0);
+  await right();
+  assert.match(await page.textContent('#quiz-live'),/提示后答对.*弦/);
+  await action('next');
+  await wrong(); await wrong();
+  assert.equal(await page.textContent('.badge'),'1');
+  const delay = await page.evaluate(()=>window.__gsf.feedback.retryAfter);
+  assert.ok(delay>=3 && delay<=5);
+  await page.waitForTimeout(200);
+  await page.locator('#feedback-board').evaluate(el => el.scrollIntoView({block:'center', behavior:'instant'}));
+  await page.waitForTimeout(500);
+  assert.ok(await page.evaluate(() => document.querySelector('#feedback-board').getBoundingClientRect().bottom <= document.querySelector('#bottom-nav').getBoundingClientRect().top));
+  await page.waitForTimeout(600);
+  await page.locator('#feedback-board').screenshot({path:'/tmp/gsf-board.png'});
+  await action('next'); await action('reveal');
+  await nav(0);
+  assert.match(await page.innerText('#daily'),/3\/10/);
+  await page.reload();
+  await page.waitForSelector('#daily');
+  assert.match(await page.innerText('#daily'),/3\/10/);
+  await nav(2); await click('[data-key=dailyGoal][data-value="5"]');
+  await nav(0);
+  assert.match(await page.innerText('#daily'),/3\/5/);
+  for (const mode of ['name','fretboard']) {
+    await nav(2); await click('[data-key=answerMode][data-value='+mode+']');
+    await nav(0); await click('.level-card[data-level="p1-upper"]');
+    const miss = mode==='name'?wrong:()=>click('.fb-hit[data-string="6"]');
+    await miss();
+    assert.equal(await page.locator('.feedback').count(),0);
+    if(mode==='name') assert.equal(await page.locator('.answer-btn').count(),3);
+    else assert.match(await page.innerText('.retry-hint'),/1到3弦/);
+    await miss();
+    await page.waitForSelector('.feedback');
+    assert.ok(await page.locator('.fb-target-ring').count());
+    await nav(0);
+  }
+  assert.match(await page.innerText('#daily'),/今日完成/);
+  await page.clock.setFixedTime(new Date(Date.now()+86400000));
+  await nav(1); await nav(0);
+  assert.match(await page.innerText('#daily'),/0\/5/);
+  await page.context().setOffline(true);
+  await page.reload();
+  await page.waitForSelector('#daily');
+  await click('.level-card[data-level="p1-upper"]');
+  await action("reveal");
+  await page.waitForSelector('.feedback');
+  assert.deepEqual(errors,[]);
+  console.log('guide, backup, retry, nav, daily, offline OK');
+} finally { await browser.close(); server.close(); }

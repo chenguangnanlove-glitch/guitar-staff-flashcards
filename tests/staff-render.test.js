@@ -22,6 +22,7 @@ const dom = new JSDOM('<!doctype html><html><head></head><body></body></html>', 
 });
 globalThis.window = dom.window;
 globalThis.document = dom.window.document;
+delete globalThis.navigator;
 globalThis.navigator = dom.window.navigator;
 globalThis.HTMLElement = dom.window.HTMLElement;
 globalThis.SVGElement = dom.window.SVGElement;

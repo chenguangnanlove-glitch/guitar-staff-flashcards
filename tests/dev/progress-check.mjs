@@ -60,6 +60,7 @@ await page.waitForSelector('.home-screen');
 await page.evaluate(() => localStorage.clear());
 await page.goto(`${ORIGIN}/?e2e=1#/`, { waitUntil: 'networkidle' });
 await page.waitForSelector('.home-screen');
+await page.locator("#skip").click();
 
 const results = {};
 
@@ -80,6 +81,7 @@ const target = await page.evaluate(() => {
 });
 // 故意点错一个不同弦的位置，验证记在「点击的位置」而不是卡片位置
 const wrongString = target.string === 1 ? 2 : 1;
+await page.locator(`.fb-hit[data-string="${wrongString}"][data-fret="0"]`).click();
 await page.locator(`.fb-hit[data-string="${wrongString}"][data-fret="0"]`).click();
 await page.waitForSelector('.feedback');
 await page.waitForTimeout(300);

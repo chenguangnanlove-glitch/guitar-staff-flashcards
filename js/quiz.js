@@ -218,6 +218,8 @@ export class QuizSession {
     this.queue = deck.cards;
     this.total = deck.total;
     this.dueCount = deck.dueCount;
+    this.hinted = 0;
+    this.viewed = 0;
     this.firstCorrect = 0;
     this.firstAttempts = 0;
     this.attempts = 0;
@@ -345,6 +347,8 @@ export class QuizSession {
       focus: this.focus,
       total: this.total,
       dueCount: this.dueCount,
+      hinted: this.hinted,
+      viewed: this.viewed,
       firstCorrect: this.firstCorrect,
       accuracy: this.total ? this.firstCorrect / this.total : 0,
       avgMs: this.firstElapsedCount ? this.firstElapsedTotal / this.firstElapsedCount : 0,

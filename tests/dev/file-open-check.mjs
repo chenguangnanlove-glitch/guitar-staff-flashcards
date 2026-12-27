@@ -31,6 +31,7 @@ page.on('console', (message) => {
 
 await page.goto(PAGE_URL, { waitUntil: 'load' });
 await page.waitForSelector('.home-screen', { timeout: 15000 });
+await page.locator("#skip").click();
 await page.waitForTimeout(1200);
 
 const home = {
@@ -66,6 +67,7 @@ const quiz = {
 };
 
 await page.locator('.answer-btn').first().click();
+if (await page.locator(".retry-hint").count()) await page.locator(".answer-btn").first().click();
 await page.waitForSelector('.feedback');
 await page.waitForTimeout(400);
 const feedback = {

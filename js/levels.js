@@ -355,7 +355,7 @@ export function isWeakEntry(entry) {
  * @returns {Array<{pitchKey:string, writtenMidi:number, level:number,
  *   correct:number, wrong:number, accuracy:number, lastSeenAt:number, note:object}>}
  */
-export function getWeakestPitches(progress, settings, limit = 12) {
+export function getWeakestPitches(progress, settings, limit = 12, include = isWeakEntry) {
   const pool = getLevelPool(
     LEVEL_BY_ID['full-chromatic'] || LEVELS[LEVELS.length - 1],
     settings.accidentalStyle,
@@ -364,7 +364,7 @@ export function getWeakestPitches(progress, settings, limit = 12) {
   for (const note of pool) {
     if (seen.has(note.pitchKey)) continue;
     const entry = progress?.notes?.[note.pitchKey];
-    if (!isWeakEntry(entry)) continue;
+    if (!include(entry)) continue;
     const attempts = entry.correct + entry.wrong;
     seen.set(note.pitchKey, {
       pitchKey: note.pitchKey,

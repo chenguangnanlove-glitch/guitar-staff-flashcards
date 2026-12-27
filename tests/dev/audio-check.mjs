@@ -52,6 +52,7 @@ const browser = await chromium.launch({
 const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
 const page = await context.newPage();
 await page.goto(`${ORIGIN}/?e2e=1`, { waitUntil: 'networkidle' });
+await page.locator("#skip").click();
 await page.waitForSelector('.home-screen');
 
 // 捕获振荡器实际发声频率：在 start() 时读取，此时频率已经设置好。
@@ -79,6 +80,7 @@ const note = await page.evaluate(() => {
 });
 
 await page.locator('.answer-btn').first().click();
+if (await page.locator(".retry-hint").count()) await page.locator(".answer-btn").first().click();
 await page.waitForSelector('.feedback');
 await page.locator('[data-action="listen"]').click();
 await page.waitForTimeout(700);

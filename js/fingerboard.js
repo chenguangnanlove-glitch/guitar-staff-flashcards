@@ -230,7 +230,7 @@ export function renderFingerboard(container, options = {}) {
       y1: y,
       x2: boardRight,
       y2: y,
-      class: `fb-string${hintString === stringNumber ? ' is-hinted' : ''}`,
+      class: `fb-string${disabled && targetPositions.length && !targetPositions.some(p => p.string === stringNumber) ? " is-muted" : ""}${hintString === stringNumber ? " is-hinted" : ""}`,
     }));
     svg.appendChild(textEl(CIRCLED_NUMBERS[stringNumber], {
       x: 12,
@@ -260,11 +260,11 @@ export function renderFingerboard(container, options = {}) {
 
       if (isTarget) {
         svg.appendChild(svgEl('circle', {
-          cx: x, cy: y, r: layout.ringRadius,
+          cx: x, cy: y, r: layout.ringRadius + 2,
           class: 'fb-target-ring',
         }));
         svg.appendChild(svgEl('circle', {
-          cx: x, cy: y, r: 6,
+          cx: x, cy: y, r: 9,
           class: 'fb-target-dot',
         }));
       }

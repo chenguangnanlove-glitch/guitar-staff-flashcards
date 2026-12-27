@@ -1355,7 +1355,7 @@ ul, ol {
   display: flex;
   gap: 8px;
   position: sticky;
-  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(var(--nav-height) + var(--safe-bottom) + 8px);
   z-index: 5;
   margin: 13px -6px -6px;
   padding: 6px;
@@ -2308,3 +2308,25 @@ body.nav-hidden .snackbar.is-visible {
   background: var(--primary-container);
   box-shadow: none;
 }
+
+.learning-card, #guide {
+  padding: 18px;
+  border: 1px solid var(--outline);
+  border-radius: 22px;
+  background: var(--surface);
+  color: inherit;
+}
+#guide { margin: auto; width: min(92vw,420px); line-height: 1.65; }
+#guide::backdrop { background: rgb(10 30 24 / 55%); }
+#guide svg { width: 100%; fill: var(--primary); font-size: 14px; }
+#guide h2, #guide p { margin: 12px 0; }
+.goal-options, .syllables { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 12px; }
+.syllables b { padding: 12px; color: var(--primary); font-size: 21px; }
+#daily progress { display: block; width: 100%; accent-color: var(--primary); margin-top: 6px; }
+.nav-item { position: relative; }
+.badge { position: absolute; top: 0; left: 57%; background: var(--error); color: white; border-radius: 14px; padding: 2px 6px; }
+.retry-hint { text-align: center; color: var(--primary); }
+#feedback-board .fb-target-dot { stroke: white; stroke-width: 2px; }
+#feedback-board .fb-string-label, #feedback-board .fb-fret-label { font-size: 14px; }
+#feedback-board .fb-string { opacity: 1; }
+#feedback-board .fb-string.is-muted { opacity: .25; }

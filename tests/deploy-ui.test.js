@@ -26,10 +26,13 @@ const { window } = dom;
 
 globalThis.window = window;
 globalThis.document = window.document;
+delete globalThis.navigator;
 globalThis.navigator = window.navigator;
 globalThis.location = window.location;
 globalThis.history = window.history;
 globalThis.localStorage = window.localStorage;
+window.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+window.HTMLDialogElement.prototype.close = function () { this.open = false; };
 globalThis.HTMLElement = window.HTMLElement;
 globalThis.SVGElement = window.SVGElement;
 globalThis.Element = window.Element;
@@ -114,3 +117,4 @@ test('生产域名：没有 Service Worker 时关于页写「需联网访问」'
   assert.match(text, /当前需联网访问/);
   assert.ok(!text.includes('应用已缓存到本机'));
 });
+test.after(() => window.close());

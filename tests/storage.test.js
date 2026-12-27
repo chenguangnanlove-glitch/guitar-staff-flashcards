@@ -164,3 +164,14 @@ test('导入时规范化越界和不认识的字段', () => {
   assert.equal(snapshot.progress.positions['w64@1'].level, 1);
   assert.equal(snapshot.progress.positions['w64@9'], undefined);
 });
+
+test('提示后两次升一级，看答案记录错题，备份保留明细', () => {
+  const p = normalizeProgress({});
+  const a = recordNoteAnswer(p, 'w64', true, 100, { hinted: true });
+  assert.equal(a.level, 1);
+  recordNoteAnswer(p, 'w64', true, 200, { hinted: true });
+  assert.equal(a.level, 2);
+  recordNoteAnswer(p, 'w64', false, 300, { viewed: true });
+  const saved = parseSnapshot(exportSnapshot({}, p)).progress.notes.w64;
+  assert.deepEqual([saved.hinted, saved.correct, saved.viewed, saved.wrong], [2,2,1,1]);
+});
