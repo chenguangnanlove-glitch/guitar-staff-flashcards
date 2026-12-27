@@ -46,7 +46,8 @@ try {
     root = resolve('dist');
     await page.evaluate(async()=>{await (await navigator.serviceWorker.ready).update()});
     await page.locator("#snackbar button").click();
-    await page.waitForSelector('.daily-ring');
+    await page.waitForSelector('.duet-home');
+    assert.ok(await page.evaluate(async()=>!!(await caches.match('./js/classical-session.js'))));
     assert.ok(await page.evaluate(async()=>!!(await caches.match('./icons/icon-b-192.png'))));
     assert.equal(await page.evaluate(()=>window.__gsf.progress.notes.w64.level),3);
     console.log('old worker -> new worker and legacy progress OK');
@@ -59,6 +60,8 @@ try {
   assert.match(await page.innerText('#view'),/暂时没有错题/);
   await nav(2);
   const snapshot = exportSnapshot(normalizeSettings(null), normalizeProgress({notes:{w64:{level:3,correct:2}}}));
+  delete snapshot.classical;
+  snapshot.formatVersion=1;
   delete snapshot.settings.dailyGoal;
   delete snapshot.settings.guided;
   delete snapshot.progress.daily;

@@ -1,3 +1,5 @@
+import { DUET_KEYS, duetPool } from './classical.js';
+
 /**
  * storage.js — 设置与学习进度的持久化。
  * 只使用 localStorage，没有后端；所有数据都留在用户设备上。
@@ -354,7 +356,44 @@ export function recordGroupResult(progress, {
   return entry;
 }
 
+const CLASSICAL_STORE = 'gsf:classical:v1';
+
+export function normalizeClassical(raw) {
+  const data = {version:1, keys:{}, pairs:{}};
+  const count = n => Number.isSafeInteger(n) && n>0 ? n : 0;
+  for (const key of DUET_KEYS) {
+    const stats = raw?.keys?.[key.id];
+    if (stats) {
+      const best = Math.min(10,count(stats.best));
+      data.keys[key.id] = {best, passed:best>=8, groups:count(stats.groups), last:Math.min(10,count(stats.last))};
+    }
+    if (!raw?.pairs) continue;
+    for (const {id} of duetPool(key)) {
+      const row = raw.pairs[id];
+      if (!row) continue;
+      const clean = {};
+      for (const field of ['attempts','misses','skips','low','high','streak']) clean[field]=count(row[field]);
+      clean.pending = clean.misses>0 && clean.streak<2;
+      data.pairs[id]=clean;
+    }
+  }
+  return data;
+}
+
+export function loadClassical() {
+  return normalizeClassical(readJSON(CLASSICAL_STORE,null));
+}
+
+// 只更新原进度中的今日计数，不让旧标签页里的单音熟练度被覆盖。
+export function saveDuetCompletion(classical, progress) {
+  const latest = readJSON(STORAGE_KEYS.progress,null) || progress;
+  todayPractice(latest).count++;
+  progress.daily = latest.daily;
+  return writeJSON(CLASSICAL_STORE,classical) && writeJSON(STORAGE_KEYS.progress,latest);
+}
+
 export function resetProgress() {
+  backend().removeItem(CLASSICAL_STORE);
   const fresh = createProgress();
   saveProgress(fresh);
   return fresh;
@@ -362,6 +401,7 @@ export function resetProgress() {
 
 export function clearAllData() {
   try {
+    backend().removeItem(CLASSICAL_STORE);
     backend().removeItem(STORAGE_KEYS.settings);
     backend().removeItem(STORAGE_KEYS.progress);
   } catch {
@@ -374,7 +414,8 @@ export function exportSnapshot(settings, progress) {
   return {
     app: 'guitar-staff-flashcards',
     format: 'gsf-backup',
-    formatVersion: 1,
+    formatVersion: 2,
+    classical: loadClassical(),
     exportedAt: new Date().toISOString(),
     settings: normalizeSettings(settings),
     progress: normalizeProgress(progress),
@@ -404,14 +445,44 @@ export function parseSnapshot(raw) {
     throw new Error('备份里缺少学习进度。');
   }
   const progress = normalizeProgress(data.progress);
+  if (data.formatVersion===2 || data.classical!==undefined) {
+    if (data.classical?.version!==1 || !data.classical.keys || !data.classical.pairs ||
+        [data.classical.keys,data.classical.pairs].some(v=>typeof v!=='object'||Array.isArray(v))) {
+      throw new Error('双音进度格式不正确，未覆盖本机数据。');
+    }
+  }
   return {
+    classical: data.classical ? normalizeClassical(data.classical) : null,
     settings: data.settings ? normalizeSettings(data.settings) : null,
     progress,
   };
 }
 
 export function applySnapshot(snapshot) {
-  saveProgress(snapshot.progress);
-  if (snapshot.settings) saveSettings(snapshot.settings);
+  const writes = [[STORAGE_KEYS.progress,snapshot.progress]];
+  if (snapshot.settings) writes.push([STORAGE_KEYS.settings,snapshot.settings]);
+  if (snapshot.classical) writes.push([CLASSICAL_STORE,snapshot.classical]);
+  else {
+    const prior = todayPractice(loadProgress());
+    const imported = todayPractice(snapshot.progress);
+    imported.count = Math.max(prior.count,imported.count);
+  }
+  const store = backend();
+  const originals = writes.map(([key])=>store.getItem(key));
+  let done = 0;
+  try {
+    for (const [key,value] of writes) {
+      store.setItem(key,JSON.stringify(value));
+      done++;
+    }
+  } catch (error) {
+    while (done>0) {
+      const index=--done;
+      const key=writes[index][0];
+      if (originals[index]===null) store.removeItem(key);
+      else store.setItem(key,originals[index]);
+    }
+    throw error;
+  }
   return snapshot;
 }

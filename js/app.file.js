@@ -747,6 +747,151 @@ function groupLevels(levels = LEVELS) {
   })).filter((group) => group.levels.length > 0);
 }
 
+// ---------- js/classical.js ----------
+// 顺序即解锁顺序。调号、实际音级、谱面逐音变音分开维护。
+const DUET_KEYS = [
+  { id:'c-major', title:'C 大调', signature:'C', scale:[0,2,4,5,7,9,11],
+    accidentals:{}, bassLabel:'C、G' },
+  { id:'a-harmonic', title:'A 和声小调', signature:'Am', scale:[9,11,0,2,4,5,8],
+    accidentals:{8:'#'}, feature:8, bassLabel:'A、E' },
+];
+
+function duetUnlocked(key, progress, classical, settings) {
+  const i = DUET_KEYS.indexOf(key);
+  return i >= 0 && (settings.unlockAll || Boolean(progress.levels['p1-mixed']?.completedAt &&
+    DUET_KEYS.slice(0,i).every(k=>classical.keys[k.id]?.passed)));
+}
+
+function duetPositions(key) {
+  return buildPositions({accidentalStyle:key.spelling || 'sharp'})
+    .filter(n=>key.scale.includes(n.pitch.pitchClass));
+}
+
+// 同谱异位保留合法的整对指法，不能把两组的半边拼在一起。
+function duetPool(key, conservative=true, positions=duetPositions(key)) {
+  const pairs = new Map();
+  for (const low of positions.filter(n=>n.string>=4)) {
+    for (const high of positions.filter(n=>n.string<=3)) {
+      const gap = Math.abs(low.fret-high.fret);
+      if (low.fret && high.fret && (gap>1 || (conservative && gap===0))) continue;
+      const id = key.id+':'+low.pitchKey+'+'+high.pitchKey;
+      if (!pairs.has(id)) pairs.set(id,{id,key,low,high,options:[]});
+      pairs.get(id).options.push({low,high});
+    }
+  }
+  return [...pairs.values()];
+}
+
+function duetShuffle(items, random) {
+  for(let i=items.length-1;i>0;i--) {
+    const j=Math.floor(random()*(i+1));
+    [items[i],items[j]]=[items[j],items[i]];
+  }
+  return items;
+}
+
+function duetDeck(key, history={}, random=Math.random) {
+  const pool=duetShuffle(duetPool(key),random);
+  const priority = pair => {
+    const record=history[pair.id];
+    return !record ? 1 : record.pending ? 0 : 2;
+  };
+  pool.sort((a,b)=>priority(a)-priority(b));
+  const parts=[[],[],[]];
+  for (const pair of pool) {
+    const pc=pair.low.pitch.pitchClass;
+    parts[pc===key.scale[0]?0:pc===key.scale[4]?1:2].push(pair);
+  }
+  // 先在各声部配额内安排导音，避免借用其他低音配额。
+  const quotas=[4,3,3];
+  const special=pool.filter(p=>p.high.pitch.pitchClass===key.feature);
+  const dominant=special.find(p=>parts[1].includes(p));
+  if (dominant) special.unshift(...special.splice(special.indexOf(dominant),1));
+  const selected=special.slice(0,2);
+  const chosen=parts.map((part,i)=>{
+    if(part.length<quotas[i]) throw new Error('本调的双音题库不足');
+    const feature=part.filter(p=>p.high.pitch.pitchClass===key.feature);
+    const forced=feature.filter(p=>selected.includes(p));
+    const others=part.filter(p=>!feature.includes(p));
+    return duetShuffle([...forced,...others,...feature.slice(forced.length)].slice(0,quotas[i]),random);
+  });
+  // 最后一题尽量落在主音上方的调内稳定音。
+  const tonic=chosen[0];
+  const end=tonic.find(p=>[0,2,4].some(i=>p.high.pitch.pitchClass===key.scale[i])) || tonic[0];
+  tonic.splice(tonic.indexOf(end),1);
+  const first=tonic.pop();
+  return [first,...duetShuffle(chosen.flat(),random),end];
+}
+
+// ---------- js/classical-session.js ----------
+class DuetSession {
+  constructor(cards, review=false) {
+    this.cards=cards;
+    this.review=review;
+    this.index=0;
+    this.score=0;
+    this.skipped=0;
+    this.resetCard();
+  }
+  get current() { return this.cards[this.index]; }
+  get finished() { return this.index===this.cards.length; }
+  resetCard() {
+    this.selected={};
+    this.errors={low:0,high:0};
+    this.outcome=null;
+  }
+  choose(position) {
+    if(this.finished || this.outcome) return;
+    if(!position) return this.complete(true);
+    const side=position.string>=4?'low':'high';
+    if(this.selected[side]) return;
+    const picks={...this.selected,[side]:position};
+    const valid=this.current.options.some(pair=>Object.entries(picks).every(([part,p])=>
+      pair[part].string===p.string && pair[part].fret===p.fret));
+    if(!valid) {
+      this.errors[side]++;
+      return {wrong:side};
+    }
+    this.selected=picks;
+    return picks.low && picks.high ? this.complete(false) : {locked:side};
+  }
+  complete(skipped) {
+    const clean=!skipped && !this.errors.low && !this.errors.high;
+    if(clean) this.score++;
+    if(skipped) this.skipped++;
+    this.outcome={clean,skipped,errors:this.errors};
+    return this.outcome;
+  }
+  advance() {
+    if(!this.outcome) return;
+    this.index++;
+    this.resetCard();
+  }
+}
+
+// 只在一题结算时调用，末题结算即保存通过状态，回炉不授予通关。
+function recordDuet(data, session) {
+  const {current, outcome}=session;
+  if(!outcome || outcome.recorded) return false;
+  outcome.recorded=true;
+  const row=data.pairs[current.id] ||= {attempts:0,misses:0,low:0,high:0,streak:0,skips:0};
+  row.attempts++;
+  row.low+=outcome.errors.low;
+  row.high+=outcome.errors.high;
+  row.skips+=Number(outcome.skipped);
+  row.misses+=Number(!outcome.clean);
+  row.streak=outcome.clean?row.streak+1:0;
+  row.pending=row.misses>0 && row.streak<2;
+  if(!session.review && session.index===9) {
+    const key=data.keys[current.key.id] ||= {groups:0,best:0};
+    key.groups++;
+    key.last=session.score;
+    key.best=Math.max(key.best,session.score);
+    key.passed=key.best>=8;
+  }
+  return true;
+}
+
 // ---------- js/storage.js ----------
 /**
  * storage.js — 设置与学习进度的持久化。
@@ -1104,7 +1249,44 @@ function recordGroupResult(progress, {
   return entry;
 }
 
+const CLASSICAL_STORE = 'gsf:classical:v1';
+
+function normalizeClassical(raw) {
+  const data = {version:1, keys:{}, pairs:{}};
+  const count = n => Number.isSafeInteger(n) && n>0 ? n : 0;
+  for (const key of DUET_KEYS) {
+    const stats = raw?.keys?.[key.id];
+    if (stats) {
+      const best = Math.min(10,count(stats.best));
+      data.keys[key.id] = {best, passed:best>=8, groups:count(stats.groups), last:Math.min(10,count(stats.last))};
+    }
+    if (!raw?.pairs) continue;
+    for (const {id} of duetPool(key)) {
+      const row = raw.pairs[id];
+      if (!row) continue;
+      const clean = {};
+      for (const field of ['attempts','misses','skips','low','high','streak']) clean[field]=count(row[field]);
+      clean.pending = clean.misses>0 && clean.streak<2;
+      data.pairs[id]=clean;
+    }
+  }
+  return data;
+}
+
+function loadClassical() {
+  return normalizeClassical(readJSON(CLASSICAL_STORE,null));
+}
+
+// 只更新原进度中的今日计数，不让旧标签页里的单音熟练度被覆盖。
+function saveDuetCompletion(classical, progress) {
+  const latest = readJSON(STORAGE_KEYS.progress,null) || progress;
+  todayPractice(latest).count++;
+  progress.daily = latest.daily;
+  return writeJSON(CLASSICAL_STORE,classical) && writeJSON(STORAGE_KEYS.progress,latest);
+}
+
 function resetProgress() {
+  backend().removeItem(CLASSICAL_STORE);
   const fresh = createProgress();
   saveProgress(fresh);
   return fresh;
@@ -1112,6 +1294,7 @@ function resetProgress() {
 
 function clearAllData() {
   try {
+    backend().removeItem(CLASSICAL_STORE);
     backend().removeItem(STORAGE_KEYS.settings);
     backend().removeItem(STORAGE_KEYS.progress);
   } catch {
@@ -1124,7 +1307,8 @@ function exportSnapshot(settings, progress) {
   return {
     app: 'guitar-staff-flashcards',
     format: 'gsf-backup',
-    formatVersion: 1,
+    formatVersion: 2,
+    classical: loadClassical(),
     exportedAt: new Date().toISOString(),
     settings: normalizeSettings(settings),
     progress: normalizeProgress(progress),
@@ -1154,15 +1338,45 @@ function parseSnapshot(raw) {
     throw new Error('备份里缺少学习进度。');
   }
   const progress = normalizeProgress(data.progress);
+  if (data.formatVersion===2 || data.classical!==undefined) {
+    if (data.classical?.version!==1 || !data.classical.keys || !data.classical.pairs ||
+        [data.classical.keys,data.classical.pairs].some(v=>typeof v!=='object'||Array.isArray(v))) {
+      throw new Error('双音进度格式不正确，未覆盖本机数据。');
+    }
+  }
   return {
+    classical: data.classical ? normalizeClassical(data.classical) : null,
     settings: data.settings ? normalizeSettings(data.settings) : null,
     progress,
   };
 }
 
 function applySnapshot(snapshot) {
-  saveProgress(snapshot.progress);
-  if (snapshot.settings) saveSettings(snapshot.settings);
+  const writes = [[STORAGE_KEYS.progress,snapshot.progress]];
+  if (snapshot.settings) writes.push([STORAGE_KEYS.settings,snapshot.settings]);
+  if (snapshot.classical) writes.push([CLASSICAL_STORE,snapshot.classical]);
+  else {
+    const prior = todayPractice(loadProgress());
+    const imported = todayPractice(snapshot.progress);
+    imported.count = Math.max(prior.count,imported.count);
+  }
+  const store = backend();
+  const originals = writes.map(([key])=>store.getItem(key));
+  let done = 0;
+  try {
+    for (const [key,value] of writes) {
+      store.setItem(key,JSON.stringify(value));
+      done++;
+    }
+  } catch (error) {
+    while (done>0) {
+      const index=--done;
+      const key=writes[index][0];
+      if (originals[index]===null) store.removeItem(key);
+      else store.setItem(key,originals[index]);
+    }
+    throw error;
+  }
   return snapshot;
 }
 
@@ -1655,6 +1869,7 @@ function renderStaff(container, pitch, options = {}) {
 
   const stave = new vf.Stave(compact ? 4 : 8, staveY, width - (compact ? 8 : 16));
   stave.addClef('treble');
+  if (options.duetKey) stave.addKeySignature(options.duetKey.signature);
   stave.setContext(ctx).draw();
 
   // 让单音符落在谱表中间，而不是紧贴谱号。
@@ -1663,11 +1878,16 @@ function renderStaff(container, pitch, options = {}) {
   }
 
   const note = new vf.StaveNote({
-    keys: [pitch.vexKey],
+    keys: options.high ? [pitch.vexKey, options.high.vexKey] : [pitch.vexKey],
     duration: 'w',
     clef: 'treble',
   });
-  if (pitch.accidental) {
+  if (options.duetKey) {
+    [pitch, options.high].forEach((p, index) => {
+      const sign = options.duetKey.accidentals[p.pitchClass];
+      if (sign) note.addModifier(new vf.Accidental(sign), index);
+    });
+  } else if (pitch.accidental) {
     note.addModifier(new vf.Accidental(pitch.accidental), 0);
   }
   if (state === 'correct') {
@@ -1816,6 +2036,7 @@ function renderFingerboard(container, options = {}) {
     strings = STRINGS,
     onSelect = null,
     disabled = false,
+    reference = null,
     targetPositions = [],
     wrongPosition = null,
     hintString = null,
@@ -1824,7 +2045,7 @@ function renderFingerboard(container, options = {}) {
     showFretLabels = true,
   } = options;
 
-  const layout = onSelect ? interactiveLayout(frets) : DEFAULT_LAYOUT;
+  const layout = onSelect || reference ? interactiveLayout(frets) : DEFAULT_LAYOUT;
   const geometry = computeFingerboardGeometry(frets, layout);
   const { width, height, nutX, boardLeft, boardRight, sorted, stopped, hasOpen, stringY, cellCenterX, boardTop, boardBottom } = geometry;
   const fretLineTop = boardTop + 2;
@@ -1954,6 +2175,20 @@ function renderFingerboard(container, options = {}) {
         class: 'fb-dot',
       }));
 
+      if (reference) {
+        const mark = reference.find(n=>n.string===stringNumber && n.fret===fret);
+        if (mark) {
+          const bass = stringNumber >= 4;
+          const big = mark.emphasis;
+          svg.appendChild(svgEl('circle',{cx:x,cy:y,r:big?15:12,
+            fill:bass?(big?'#ffcc69':'#e6e0d0'):'#195a47'}));
+          svg.appendChild(textEl(mark.pitch.name.replace('#','♯'),{
+            x,y:y+4,'text-anchor':'middle','font-weight':700,'font-size':12,
+            fill:bass?'#15392a':'white',class:'duet-note',
+          }));
+        }
+        continue;
+      }
       const isTarget = targetPositions.some(
         (position) => position.string === stringNumber && position.fret === fret,
       );
@@ -2425,6 +2660,9 @@ const SHARE_SITE_URL = 'https://guitar-staff-flashcards.pages.dev/';
 const state = {
   settings: loadSettings(),
   progress: loadProgress(),
+  classical: loadClassical(),
+  duet: null,
+  mistakeFilter: 0,
   route: { name: 'home' },
   session: null,
   sessionHash: null,
@@ -2465,6 +2703,7 @@ function parseRoute() {
       return { name: 'home' };
     }
   }
+  if (hash.startsWith('#/duet/')) return {name:'duet',key:DUET_KEYS.find(k=>k.id===hash.slice(7))};
   if (hash === '#/mistakes') return { name: 'mistakes' };
   if (hash === '#/settings') return { name: 'settings' };
   if (hash === '#/result') return { name: 'result' };
@@ -2549,7 +2788,7 @@ function renderAppBar({ title, subtitle = '', back = false, actions = '' }) {
 
 function renderBottomNav(active) {
   const nav = $('#bottom-nav');
-  const count = mistakes().length;
+  const count = mistakes().length + pendingDuets().length;
   nav.hidden = false;
   nav.innerHTML = `
     <button class="nav-item ${active === 'home' ? 'is-active' : ''}" data-action="navigate" data-route="#/" ${active === 'home' ? 'aria-current="page"' : ''}>
@@ -2570,15 +2809,204 @@ function mistakes(limit = Infinity) {
     entry => entry?.wrong > 0 && (entry.level < MASTERY_LEVEL || entry.lastResult === 'wrong'));
 }
 
+function pendingDuets() {
+  if (!Object.values(state.classical.pairs).some(r=>r.pending)) return [];
+  return DUET_KEYS.flatMap(key=>duetPool(key).filter(p=>state.classical.pairs[p.id]?.pending));
+}
+
+function duetAccess(key) {
+  return duetUnlocked(key,state.progress,state.classical,state.settings);
+}
+
+function duetHome() {
+  return `<section class="section duet-home">
+    <h2 class="section-title">古典进阶</h2>
+    <div class="duet-panel">
+      <h3>双音调式</h3>
+      <p>一低一高，找出两个音 · 10 题首答对 8 题过关</p>
+      ${DUET_KEYS.map((key,i)=>{
+        const unlocked=duetAccess(key);
+        const stats=state.classical.keys[key.id];
+        const hint=i?'通过 '+DUET_KEYS[i-1].title+' 后开启':'通过第 3 关后开启';
+        return `<button class="btn btn--block ${unlocked?'btn--filled':'btn--tonal'}" data-action="navigate"
+          data-route="#/duet/${key.id}" ${unlocked?'':'disabled'}>
+          ${key.title}<small>${unlocked?(stats?'最高 '+stats.best+'/10'+(stats.passed?' · 已通过':''):'查看指板'):hint}</small>
+          ${icon(unlocked?'arrowRight':'lock')}</button>`;
+      }).join('')}
+    </div></section>`;
+}
+
 function renderMistakes() {
   renderAppBar({ title: '错题本' });
   renderBottomNav('mistakes');
-  const items = mistakes();
-  $('#view').innerHTML = `<section class="screen">
-    ${items.length ? `<button class="btn btn--filled" data-action="start-focus">错题回炉</button>
-      <p>按音高记录，练到 ${MASTERY_LEVEL} 级后移出。</p>
-      ${items.map(({note, wrong}) => `<p class="learning-card">${esc(note.pitch.fullName)} · ${esc(note.pitch.solfege)}　错 ${wrong} 次</p>`).join('')}`
-    : '<p class="learning-card">暂时没有错题，继续保持</p>'}</section>`;
+  const items=mistakes(), pairs=pendingDuets();
+  const filter=state.mistakeFilter;
+  const tabs=['全部','单音','双音'].map((name,i)=>`<button class="btn btn--tonal"
+    data-action="mistake-filter" data-filter="${i}" aria-pressed="${i===filter}">${name} ${[items.length+pairs.length,items.length,pairs.length][i]}</button>`).join('');
+  const singles=filter!==2 && items.length ? `
+    <button class="btn btn--filled" data-action="start-focus">单音错题回炉</button>
+    <p>按音高记录，练到 ${MASTERY_LEVEL} 级后移出。</p>
+    ${items.map(({note, wrong}) => `<p class="learning-card">${esc(note.pitch.fullName)} · ${esc(note.pitch.solfege)}　错 ${wrong} 次</p>`).join('')}` : '';
+  const groups=filter===1?'':DUET_KEYS.map(key=>{
+    const list=pairs.filter(p=>p.key===key);
+    if(!list.length) return '';
+    return `<button class="btn btn--filled" data-action="duet-review" data-key="${key.id}" ${duetAccess(key)?'':'disabled'}>
+      ${key.title} · ${duetAccess(key)?'双音回炉':'请先解锁'}</button>
+      <p>连续两次无错完成后移出，不计入过关成绩。</p>
+      ${list.map(p=>{
+        const r=state.classical.pairs[p.id];
+        return `<div class="learning-card"><b>谱面 ${p.low.pitch.fullName} ＋ ${p.high.pitch.fullName}</b>　连续答对 ${r.streak}/2
+          <p>低音错 ${r.low} 次 · 高音错 ${r.high} 次 · 跳过 ${r.skips} 次</p></div>`;
+      }).join('')}`;
+  }).join('');
+  $('#view').innerHTML=`<section class="screen"><div class="duet-tabs">${tabs}</div>
+    ${singles}${groups}${singles||groups?'':'<p>暂时没有错题，继续保持</p>'}</section>`;
+}
+
+function duetReference(host,key,playing) {
+  const marks=duetPositions(key).map(n=>({...n,emphasis:n.string>=4 &&
+    [key.scale[0],key.scale[4]].includes(n.pitch.pitchClass)}));
+  host.innerHTML=`<div class="duet-ref">
+    <h2 id="duet-ref-title">${key.title} · 指板参考</h2>
+    <p>${key.feature===8?'导音 G♯ 在③弦1品，谱上标 ♯':'0–3 品 · 无升降号'}</p>
+    <div class="duet-map"></div>
+    <div class="duet-legend"><p><b>p</b> 拇指弹低音，重点看 ${key.bassLabel}</p>
+      <p><b>i / m</b> 食指或中指弹高音</p></div>
+    <small>${playing?'这里显示全调音位，不是本题答案。查看不扣分。':'两个音都要找到，先点哪个都可以。'}</small>
+    <button class="btn btn--filled btn--block" data-action="${playing?'duet-close':'duet-start'}">${playing?'继续答题':'开始 10 题'} ${icon('arrowRight')}</button>
+  </div>`;
+  const ariaLabel=marks.map(n=>n.positionLabel+' '+n.pitch.name).join('，');
+  const {svg}=renderFingerboard($('.duet-map',host),{reference:marks,ariaLabel});
+  svg.setAttribute('role','img');
+}
+
+function duetMessage(session) {
+  if(session.outcome) return session.outcome.skipped?'已跳过，已记入错题本':session.outcome.clean?'两个音都对了！':'重试成功，已记入错题本';
+  if(session.warning) return session.warning;
+  if(session.selected.low) return '低音对了，还差高音';
+  if(session.selected.high) return '高音对了，还差低音';
+  return '找出两个音，顺序不限';
+}
+
+function markDuetCell(cell,bass) {
+  cell.setAttribute('aria-pressed','true');
+  const x=Number(cell.getAttribute('x'))+Number(cell.getAttribute('width'))/2;
+  const y=Number(cell.getAttribute('y'))+Number(cell.getAttribute('height'))/2;
+  const dot=document.createElementNS('http://www.w3.org/2000/svg','g');
+  dot.setAttribute('transform',`translate(${x} ${y})`);
+  dot.setAttribute('aria-hidden','true');
+  dot.setAttribute('pointer-events','none');
+  dot.innerHTML=`<circle r="14" stroke="white" stroke-width="2" fill="${bass?'#ffca64':'#195a47'}"/>
+    <path d="M-6 0l4 4 8-9" fill="none" stroke="${bass?'#47350f':'white'}" stroke-width="3" stroke-linecap="round"/>`;
+  cell.after(dot);
+}
+
+function duetChoose(position) {
+  const session=state.duet;
+  if(!session) return;
+  const result=session.choose(position);
+  if(!result) return;
+  session.warning=result.wrong ? (result.wrong==='low'?'低音':'高音')+'再找找' : '';
+  if(recordDuet(state.classical,session)) {
+    if(!saveDuetCompletion(state.classical,state.progress)) showSnackbar('本机存储不足，请导出备份。');
+    renderBottomNav(session.review?'mistakes':'home');
+  }
+  const message=duetMessage(session);
+  $('#duet-status').textContent=message;
+  $('#quiz-live').textContent=message;
+  if(result.wrong) return;
+  if(position) {
+    const cell=$(`#duet-board [data-string="${position.string}"][data-fret="${position.fret}"]`);
+    markDuetCell(cell,position.string>=4);
+  }
+  if(session.outcome) {
+    const action=$('#duet-control');
+    action.dataset.action='duet-next';
+    action.textContent=session.index===session.cards.length-1?'看成绩':'下一题';
+    action.classList.add('btn--filled');
+    action.focus({preventScroll:true});
+  }
+}
+
+function renderDuet(key) {
+  if(!duetAccess(key)) {
+    state.duet=null;
+    navigate('#/',{replace:true});
+    return;
+  }
+  const view=$('#view');
+  const session=state.duet;
+  renderBottomNav(session?.review?'mistakes':'home');
+  if(!session) {
+    renderAppBar({title:'古典进阶',back:true});
+    duetReference(view,key,false);
+    return;
+  }
+  if(session.finished) {
+    renderAppBar({title:session.review?'双音回炉':'双音调式',back:true});
+    const passed=session.score>=8;
+    view.innerHTML=`<section class="screen">
+      <div class="duet-panel"><p>${key.title} · ${session.review?'回炉完成':passed?'挑战成功':'再练一组吧'}</p>
+        <h2>首答正确 ${session.score} / ${session.cards.length}</h2>
+        <p>重试成功 ${session.cards.length-session.score-session.skipped} 题 · 跳过 ${session.skipped} 题</p>
+        <small>${session.review?'回炉不计过关成绩':'首答正确 8 题即可过关，重试完成也计入今日目标。'}</small></div>
+      ${session.review?'':'<button class="btn btn--filled" data-action="duet-start">再练 10 题</button>'}
+      <button class="btn btn--tonal" data-action="navigate" data-route="#/mistakes">查看错题本</button>
+      <button class="btn btn--tonal" data-action="navigate" data-route="#/">返回关卡</button></section>`;
+    return;
+  }
+  const pair=session.current;
+  renderAppBar({title:key.title,back:true,actions:`<span class="quiz-count">${session.index+1}/${session.cards.length}</span>
+    <button class="btn duet-link" data-action="duet-reference">看指板图</button>`});
+  view.innerHTML=`<section class="screen duet-play">
+    <div class="quiz-progress"><div class="progress-track">${session.cards.map((_,i)=>`<span class="segment segment--${i<session.index?'done':i===session.index?'current':'pending'}"></span>`).join('')}</div></div>
+    <div id="duet-staff"></div>
+    <div class="duet-prompt"><strong id="duet-status">${duetMessage(session)}</strong>
+      <button class="btn ${session.outcome?'btn--filled':''}" id="duet-control" data-action="${session.outcome?'duet-next':'duet-skip'}">${session.outcome?'下一题':'跳过本题'}</button></div>
+    <div id="duet-board"></div>
+    <dialog id="duet-dialog" aria-labelledby="duet-ref-title"></dialog>
+  </section>`;
+  drawStaff($('#duet-staff'),pair.low.pitch,{high:pair.high.pitch,duetKey:key,
+    width:344,height:156,staveY:16,ariaLabel:'五线谱上的两个同时演奏的音符'});
+  renderFingerboard($('#duet-board'),{onSelect:duetChoose,ariaLabel:'双音答题指板'});
+  for(const cell of document.querySelectorAll('#duet-board .fb-hit')) {
+    const bass=Number(cell.dataset.string)>=4;
+    const pick=session.selected[bass?'low':'high'];
+    const selected=Boolean(pick && pick.string===Number(cell.dataset.string) && pick.fret===Number(cell.dataset.fret));
+    cell.setAttribute('aria-pressed',selected);
+    if(selected) markDuetCell(cell,bass);
+  }
+}
+
+async function leaveDuet(route) {
+  if(state.duet && !state.duet.finished && !await showDialog({
+    title:'退出双音练习？',body:'已完成的题目会保留，未完成的一组不计成绩。',confirmLabel:'退出',cancelLabel:'继续练习',
+  })) return;
+  state.duet=null;
+  navigate(route);
+}
+
+function duetAction(action,target) {
+  const key=action==='duet-review'?DUET_KEYS.find(k=>k.id===target.dataset.key):state.route.key;
+  if(!duetAccess(key)) return;
+  if(action==='duet-reference') {
+    const dialog=$('#duet-dialog');
+    duetReference(dialog,key,true);
+    dialog.showModal();
+  } else if(action==='duet-close') {
+    $('#duet-dialog').close();
+  } else if(action==='duet-skip') {
+    duetChoose(null);
+  } else if(action==='duet-next') {
+    state.duet.advance();
+    render({scrollToTop:true,focusView:true});
+  } else if(action==='duet-start' || action==='duet-review') {
+    const review=action==='duet-review';
+    const cards=review?pendingDuets().filter(p=>p.key===key):duetDeck(key,state.classical.pairs);
+    if(!cards.length) return;
+    state.duet=new DuetSession(cards,review);
+    navigate('#/duet/'+key.id);
+  }
 }
 
 function goalMarkup() {
@@ -2621,12 +3049,13 @@ function renderHome() {
   const strings = `${Math.min(...nextLevel.strings)}–${Math.max(...nextLevel.strings)} 弦`;
   const weakPreview = weak.slice(0, 3).map((item) => item.note.pitch.name).join('、');
   // 只有真正答错过 / 反复没记住的音才进弱项（见 levels.js isWeakEntry），刚开始练不会出现。
-  const focusCard = weak.length > 0
-    ? `<button class="focus-card" data-action="start-focus">
+  const duetCount=pendingDuets().length;
+  const focusCard = weak.length + duetCount > 0
+    ? `<button class="focus-card" data-action="${duetCount?'navigate':'start-focus'}" data-route="#/mistakes">
         <span class="focus-card__icon" aria-hidden="true">${icon('target')}</span>
         <span class="focus-card__main">
           <span class="focus-card__title">错题回炉</span>
-          <span class="focus-card__desc">${weak.length} 个音待巩固 · ${esc(weakPreview)}${weak.length > 3 ? ' 等' : ''}</span>
+          <span class="focus-card__desc">${[duetCount ? duetCount+' 组双音' : '',weak.length ? weak.length+' 个音待巩固 · '+esc(weakPreview)+(weak.length>3?' 等':'') : ''].filter(Boolean).join(' · ')}</span>
         </span>
         <span class="focus-card__chevron" aria-hidden="true">${icon('arrowRight')}</span>
       </button>`
@@ -2666,9 +3095,10 @@ function renderHome() {
         `).join('')}
       </section>
 
+      ${duetHome()}
       <div class="rule-note">
         百分比是掌握进度，分数是达标音数。<br>
-        <strong>解锁规则：</strong>本关所有音达到 ${MASTERY_LEVEL} 级熟练度（共 5 级），且最近一组正确率达到 90%，就会解锁下一关。熟悉之后，也可以在设置里打开“解锁全部关卡”。
+        <strong>解锁规则：</strong>本关所有音达到 ${MASTERY_LEVEL} 级熟练度（共 5 级），且最近一组正确率达到 90%，就会解锁下一关。熟悉之后，也可以在设置里打开“解锁全部练习模式”。
       </div>
 
       <div class="hero__visual">
@@ -2889,10 +3319,10 @@ function renderSettings() {
       <section class="settings-section">
         <div class="switch-row">
           <div>
-            <h2 class="settings-section__title">解锁全部关卡</h2>
+            <h2 class="settings-section__title">解锁全部练习模式</h2>
             <p class="settings-section__desc">练习模式：跳过解锁条件，自由进入任意关卡。</p>
           </div>
-          <button class="switch" role="switch" aria-checked="${settings.unlockAll}" aria-label="解锁全部关卡" data-action="toggle-unlock">
+          <button class="switch" role="switch" aria-checked="${settings.unlockAll}" aria-label="解锁全部练习模式" data-action="toggle-unlock">
             <span class="switch__knob"></span>
           </button>
         </div>
@@ -3620,17 +4050,20 @@ function shareToX() {
 function render({ scrollToTop = false, preserveScroll = false, focusView = false } = {}) {
   const previousScroll = window.scrollY;
   const route = parseRoute();
+  if (route.name!=='mistakes') state.mistakeFilter=0;
   state.route = route;
   if (route.name !== 'quiz') $('#quiz-live').textContent = '';
   applyTheme(state.settings.primaryColor);
-  const practicePage = route.name === 'home' || route.name === 'quiz';
+  const practicePage = route.name === 'duet' || route.name === 'home' || route.name === 'quiz';
   document.body.classList.toggle('practice-page', practicePage);
-  document.body.classList.toggle('quiz-page', route.name === 'quiz');
+  document.body.classList.toggle('quiz-page', route.name === 'quiz' || (route.name==='duet' && !!state.duet && !state.duet.finished));
   document.body.classList.toggle('forest-theme', practicePage && state.settings.primaryColor === DEFAULT_SETTINGS.primaryColor);
   $('#view').classList.remove('view--no-nav');
   $('#view').classList.toggle('view--no-enter', preserveScroll);
 
-  if (route.name === 'quiz') {
+  if (route.name === 'duet') {
+    renderDuet(route.key);
+  } else if (route.name === 'quiz') {
     renderQuiz();
   } else if (route.name === 'mistakes') {
     renderMistakes();
@@ -3770,7 +4203,7 @@ async function updateSetting(key, value) {
   saveSettings(state.settings);
   applyTheme(state.settings.primaryColor);
   if (key === 'unlockAll') {
-    showSnackbar(value ? '已解锁全部关卡，可自由练习。' : '已恢复按完成度解锁。');
+    showSnackbar(value ? '已解锁全部练习模式，可自由练习。' : '已恢复按完成度解锁。');
   }
   renderPreserveScroll();
 }
@@ -3787,6 +4220,12 @@ function handleBack() {
 function handlePopState() {
   hideSnackbar({ olderThan: 250 });
   const route = parseRoute();
+  if (state.duet && (route.name!=='duet' || state.route.key!==route.key)) {
+    const pending = location.hash || '#/';
+    history.pushState(null,'','#/duet/'+state.route.key.id);
+    leaveDuet(pending);
+    return;
+  }
   if (state.session && route.name !== 'quiz') {
     const pending = location.hash || '#/';
     history.pushState(null, '', state.sessionHash || '#/');
@@ -3814,6 +4253,15 @@ function onClick(event) {
   if (!target) return;
   const action = target.dataset.action;
 
+  if (action==='mistake-filter') {
+    state.mistakeFilter=Number(target.dataset.filter);
+    renderPreserveScroll();
+    return;
+  }
+  if (action.startsWith('duet-')) return duetAction(action,target);
+  if (state.route.name==='duet' && (action==='navigate'||action==='back')) {
+    return leaveDuet(target.dataset.route || (state.duet?.review?'#/mistakes':'#/'));
+  }
   if (action === 'guide') return showGuide();
   if (action === 'reveal') return handleAnswer(null);
   if (action === 'navigate') {
@@ -3888,13 +4336,14 @@ function onClick(event) {
   if (action === 'reset-progress') {
     showDialog({
       title: '重置学习进度？',
-      body: '会清除所有音符熟练度、关卡完成度和本机统计，但保留设置。',
+      body: '会清除双音进度、所有音符熟练度、关卡完成度和本机统计，但保留设置。',
       confirmLabel: '重置',
       cancelLabel: '取消',
       danger: true,
     }).then((ok) => {
       if (!ok) return;
       state.progress = resetProgress();
+      state.classical = loadClassical();
       state.lastResult = null;
       state.session = null;
       showSnackbar('学习进度已重置。');
@@ -3905,13 +4354,14 @@ function onClick(event) {
   if (action === 'clear-all') {
     showDialog({
       title: '清除全部数据？',
-      body: '会删除设置、熟练度和所有统计。此操作无法撤销。',
+      body: '会删除设置、单音和双音进度、熟练度和所有统计。此操作无法撤销。',
       confirmLabel: '全部清除',
       cancelLabel: '取消',
       danger: true,
     }).then((ok) => {
       if (!ok) return;
       clearAllData();
+      state.classical = loadClassical();
       state.settings = { ...DEFAULT_SETTINGS };
       state.progress = createProgress();
       state.lastResult = null;
@@ -3989,7 +4439,7 @@ async function importBackup(input) {
 
   const ok = await showDialog({
     title: '导入这份备份？',
-    body: `包含 ${noteCount} 个音的熟练度${positionCount ? `、${positionCount} 个指板位置` : ''}。导入会覆盖当前进度${snapshot.settings ? '和设置' : ''}，无法撤销。`,
+    body: `包含 ${noteCount} 个音的熟练度${positionCount ? `、${positionCount} 个指板位置` : ''}。${snapshot.classical?"将覆盖单音与双音进度":"旧备份将保留本机双音记录"}。导入会覆盖当前单音进度${snapshot.settings ? '和设置' : ''}，无法撤销。`,
     confirmLabel: '覆盖导入',
     cancelLabel: '取消',
     danger: true,
@@ -4005,6 +4455,7 @@ async function importBackup(input) {
   }
   state.settings = loadSettings();
   state.progress = loadProgress();
+  state.classical = loadClassical();
   state.lastResult = null;
   state.session = null;
   state.sessionHash = null;
@@ -4098,7 +4549,7 @@ function onKeyDown(event) {
 }
 
 function onBeforeUnload(event) {
-  if (state.session) {
+  if (state.session || (state.duet && !state.duet.finished)) {
     event.preventDefault();
     event.returnValue = '';
   }
@@ -4226,6 +4677,7 @@ async function boot() {
 
   state.settings = loadSettings();
   state.progress = loadProgress();
+  state.classical = loadClassical();
   state.storageOK = isStorageAvailable();
   // 把默认值（含 v1 → v2 的答题模式迁移）落地，避免每次打开都重新推断。
   saveSettings(state.settings);

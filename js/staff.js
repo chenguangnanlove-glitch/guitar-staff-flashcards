@@ -125,6 +125,7 @@ export function renderStaff(container, pitch, options = {}) {
 
   const stave = new vf.Stave(compact ? 4 : 8, staveY, width - (compact ? 8 : 16));
   stave.addClef('treble');
+  if (options.duetKey) stave.addKeySignature(options.duetKey.signature);
   stave.setContext(ctx).draw();
 
   // 让单音符落在谱表中间，而不是紧贴谱号。
@@ -133,11 +134,16 @@ export function renderStaff(container, pitch, options = {}) {
   }
 
   const note = new vf.StaveNote({
-    keys: [pitch.vexKey],
+    keys: options.high ? [pitch.vexKey, options.high.vexKey] : [pitch.vexKey],
     duration: 'w',
     clef: 'treble',
   });
-  if (pitch.accidental) {
+  if (options.duetKey) {
+    [pitch, options.high].forEach((p, index) => {
+      const sign = options.duetKey.accidentals[p.pitchClass];
+      if (sign) note.addModifier(new vf.Accidental(sign), index);
+    });
+  } else if (pitch.accidental) {
     note.addModifier(new vf.Accidental(pitch.accidental), 0);
   }
   if (state === 'correct') {

@@ -113,6 +113,7 @@ export function renderFingerboard(container, options = {}) {
     strings = STRINGS,
     onSelect = null,
     disabled = false,
+    reference = null,
     targetPositions = [],
     wrongPosition = null,
     hintString = null,
@@ -121,7 +122,7 @@ export function renderFingerboard(container, options = {}) {
     showFretLabels = true,
   } = options;
 
-  const layout = onSelect ? interactiveLayout(frets) : DEFAULT_LAYOUT;
+  const layout = onSelect || reference ? interactiveLayout(frets) : DEFAULT_LAYOUT;
   const geometry = computeFingerboardGeometry(frets, layout);
   const { width, height, nutX, boardLeft, boardRight, sorted, stopped, hasOpen, stringY, cellCenterX, boardTop, boardBottom } = geometry;
   const fretLineTop = boardTop + 2;
@@ -251,6 +252,20 @@ export function renderFingerboard(container, options = {}) {
         class: 'fb-dot',
       }));
 
+      if (reference) {
+        const mark = reference.find(n=>n.string===stringNumber && n.fret===fret);
+        if (mark) {
+          const bass = stringNumber >= 4;
+          const big = mark.emphasis;
+          svg.appendChild(svgEl('circle',{cx:x,cy:y,r:big?15:12,
+            fill:bass?(big?'#ffcc69':'#e6e0d0'):'#195a47'}));
+          svg.appendChild(textEl(mark.pitch.name.replace('#','♯'),{
+            x,y:y+4,'text-anchor':'middle','font-weight':700,'font-size':12,
+            fill:bass?'#15392a':'white',class:'duet-note',
+          }));
+        }
+        continue;
+      }
       const isTarget = targetPositions.some(
         (position) => position.string === stringNumber && position.fret === fret,
       );

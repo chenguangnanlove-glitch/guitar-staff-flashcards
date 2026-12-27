@@ -2256,3 +2256,40 @@ body.nav-hidden .snackbar.is-visible {
 .quiz-screen .feedback__actions { margin-top: calc(4px + var(--room) * .6); }
 .quiz-screen .fingerboard-card { padding-block: calc(4px + var(--room) * .45); }
 .quiz-screen .fb-legend { display: none; }
+
+/* 古典进阶 */
+.duet-panel, .duet-legend {
+  background: #dfeee7; color: #163e32; border-radius: 22px; padding: 18px;
+  display: grid; gap: 12px; line-height: 1.55;
+}
+.duet-panel h3 { font-size: 22px; }
+.duet-panel .btn { justify-content: space-between; padding-inline: 14px; }
+.duet-panel .btn:disabled { opacity: 1; background: #eff5f1; color: #465b52; }
+.duet-panel small { font-weight: 500; }
+.duet-tabs { display:flex; gap:5px; }
+.duet-tabs .btn { flex:1; padding-inline:5px; }
+.duet-tabs [aria-pressed=true] { background:var(--primary); color: white; }
+.duet-ref { display:grid; gap:clamp(8px,1.6svh,18px); max-width:410px; margin:auto; }
+.duet-ref h2 { font-size: 21px; }
+.duet-map, #duet-staff, #duet-board {
+  border:1px solid var(--outline); border-radius:18px; background: white; overflow:hidden;
+}
+.duet-map { padding:8px; }
+.duet-ref small { line-height:1.5; color:var(--text-muted); }
+.duet-legend { font-size:15px; padding:12px; gap:6px; }
+.duet-legend b { display:inline-block; text-align:center; min-width:44px; background:#ffcf77; border-radius:18px; }
+.duet-legend p+p b { background:#195a47; color:white; }
+#duet-dialog { width:min(96vw,430px); max-height:94dvh; margin:auto; padding:14px; border:none; border-radius:22px; color:var(--text); background:var(--surface); }
+#duet-dialog::backdrop { background:rgb(15 40 30 / 50%); }
+.duet-play { gap:calc(4px + var(--room)*.75); max-width:420px; margin:auto; }
+.duet-prompt { display:flex; justify-content:space-between; align-items:center; font-size:15px; }
+.duet-prompt .btn, .duet-link.btn { padding-inline:8px; white-space:nowrap; min-height:44px; color:var(--primary-strong); }
+.duet-prompt .btn--filled { color:white; padding-inline:14px; }
+#duet-staff svg { display:block; }
+.duet-map .fb-dot { display:none; }
+@media(max-height:710px){
+  .duet-ref { gap:7px; }
+  .duet-map { max-width:284px; margin:auto; width:100%; }
+  .duet-legend { padding:8px; gap:4px; }
+  .duet-play { max-width:330px; }
+}

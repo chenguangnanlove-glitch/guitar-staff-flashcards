@@ -89,3 +89,30 @@ test('VexFlow 实际绘制：低音 E3 有三条下加线，高音区可绘制',
     );
   }
 });
+
+test('双音谱面 96 组：同一时刻两个音头，A 和声小调仅 G♯ 加临时升号', async () => {
+  const {DUET_KEYS,duetPool}=await import('../js/classical.js');
+  let total=0, sharps=0;
+  for(const key of DUET_KEYS) {
+    for(const {low,high} of duetPool(key)) {
+      const host=document.createElement('div');
+      const {note,svg}=renderStaff(host,low.pitch,{duetKey:key,high:high.pitch,width:344,height:156,staveY:16,
+        ariaLabel:'五线谱上的两个同时演奏的音符'});
+      assert.equal(svg.querySelectorAll('.vf-notehead').length,2);
+      assert.equal(svg.querySelectorAll('.vf-keysignature text').length,0);
+      const [a,b]=note.getYs();
+      assert.ok(a>b && a<145 && b>10);
+      const mods=note.getModifiers().filter(m=>m instanceof VF.Accidental);
+      const sharp=high.writtenMidi===68;
+      assert.equal(mods.length,sharp?1:0);
+      if(sharp) {
+        assert.equal(mods[0].getIndex(),1);
+        assert.equal(mods[0].type,'#');
+        assert.equal(high.pitch.vexKey,'g#/4');
+        sharps++;
+      }
+      total++;
+    }
+  }
+  assert.deepEqual([total,sharps],[96,5]);
+});

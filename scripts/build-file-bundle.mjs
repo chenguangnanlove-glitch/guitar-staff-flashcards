@@ -15,6 +15,8 @@ const ROOT = resolve(new URL('..', import.meta.url).pathname);
 const ORDER = [
   'music.js',
   'levels.js',
+  'classical.js',
+  'classical-session.js',
   'storage.js',
   'quiz.js',
   'staff.js',
