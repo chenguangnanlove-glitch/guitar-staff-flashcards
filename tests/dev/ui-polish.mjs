@@ -11,7 +11,7 @@ const baseline = process.env.BASELINE === '1';
 if (output) await mkdir(output, { recursive: true });
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH });
 try {
-  for (const [width, height] of [[320,640],[360,640],[390,844]]) {
+  for (const [width, height] of [[320,640],[360,640],[390,844],[412,915]]) {
     const page = await browser.newPage({ viewport:{width,height}, isMobile:true, hasTouch:true, reducedMotion:'reduce' });
     page.setDefaultTimeout(8000);
     const errors = [];
@@ -42,8 +42,16 @@ try {
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
       console.log(width,nav.y,bounds);
     };
+    if (width===412) await page.addInitScript(()=>Object.defineProperty(navigator,'standalone',{value:true}));
     await page.goto(url);
     await page.waitForSelector('.hero');
+    if (width===412) await page.addStyleTag({content:':root{--safe-top:24px;--safe-bottom:16px}'});
+    await page.evaluate(()=>window.dispatchEvent(new Event('beforeinstallprompt',{cancelable:true})));
+    if (!baseline) {
+      assert.equal(await page.locator('.daily-ring').count(),1);
+      assert.equal(await page.locator('.level-card').count(),11);
+      assert.equal(await page.locator('[data-action=install]').count(),width===412?0:1);
+    }
     await shot('home');
     await check('#daily','.hero__title','.hero [data-action=start-level]','.focus-card');
     await page.locator('.hero [data-action=start-level]').click();
@@ -58,8 +66,18 @@ try {
     console.log('cell',hits[0], 'reachable',hits.filter(h=>h[2]).length);
     if (!baseline) assert.ok(hits.every(h=>h[2]));
     await check('#quiz-staff',sixth,'[data-action=reveal]');
+    if (width===360) {
+      await page.setViewportSize({width,height:692});
+      await shot('expanded');
+      await check(sixth,'[data-action=reveal]');
+      await page.setViewportSize({width,height});
+      await page.waitForTimeout(300);
+    }
+    const bounds = () => Promise.all(['#quiz-staff','#quiz-board'].map(s=>page.locator(s).boundingBox()));
+    const initial = await bounds();
     await page.locator(sixth).tap();
     await shot('hint');
+    if (!baseline) assert.deepEqual(await bounds(),initial);
     await check('.retry-hint',sixth);
     await page.locator(sixth).tap();
     await page.waitForSelector('.feedback');

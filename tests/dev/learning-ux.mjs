@@ -12,7 +12,7 @@ const server = createServer(async (req,res) => {
   try {
     const data = await readFile(file);
     res.setHeader('Cache-Control','no-store');
-    res.setHeader('Content-Type',({'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png'})[extname(file)] || 'application/octet-stream');
+    res.setHeader('Content-Type',({'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png'})[extname(file)] || 'application/octet-stream');
     res.end(data);
   } catch { res.writeHead(404).end(); }
 });
@@ -41,11 +41,13 @@ try {
   if (process.env.OLD_ROOT) {
     await page.reload();
     await page.waitForSelector('.hero');
+    await page.evaluate(()=>document.querySelector('#guide[open]')?.close());
     await page.evaluate(()=>localStorage.setItem('gsf:progress:v1',JSON.stringify({notes:{w64:{level:3,correct:2}}})));
     root = resolve('dist');
     await page.evaluate(async()=>{await (await navigator.serviceWorker.ready).update()});
     await page.locator("#snackbar button").click();
-    await page.waitForSelector('#skip');
+    await page.waitForSelector('.daily-ring');
+    assert.ok(await page.evaluate(async()=>!!(await caches.match('./icons/icon-b-192.png'))));
     assert.equal(await page.evaluate(()=>window.__gsf.progress.notes.w64.level),3);
     console.log('old worker -> new worker and legacy progress OK');
   }

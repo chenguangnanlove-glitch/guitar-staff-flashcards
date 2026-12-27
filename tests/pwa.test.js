@@ -136,7 +136,7 @@ test('Service Worker 能安装、命中导航缓存并清理旧缓存', async ()
   assert.ok(requests.length > 10);
   assert.ok(requests.some((url) => url.endsWith('/vendor/vexflow.js')));
   assert.ok(requests.some((url) => url.endsWith('/js/app.js')));
-  assert.ok(requests.some((url) => url.endsWith('/icons/icon-512.png')));
+  assert.ok(requests.some((url) => url.endsWith('/icons/icon-b-512.png')));
 
   let navigationPromise;
   listeners.fetch({

@@ -1,5 +1,5 @@
 /* 吉他五线谱闪卡 — 离线缓存。版本变化时更新 CACHE_NAME。 */
-const CACHE_NAME = 'guitar-staff-flashcards-v1.3.0-learning-ui-2';
+const CACHE_NAME = 'guitar-staff-flashcards-v1.3.0-android-b-1';
 const APP_SHELL = [
   './',
   './index.html',
@@ -16,11 +16,13 @@ const APP_SHELL = [
   './js/theme.js',
   './js/pwa.js',
   './vendor/vexflow.js',
+  './icons/icon-b.svg',
   './icons/icon.svg',
+  './favicon.ico',
   './icons/favicon.svg',
-  './icons/icon-192.png',
-  './icons/icon-512.png',
-  './icons/icon-maskable-512.png',
+  './icons/icon-b-192.png',
+  './icons/icon-b-512.png',
+  './icons/icon-b-maskable-512.png',
   './icons/apple-touch-icon.png',
   './icons/favicon-32.png',
   './icons/favicon-16.png',

@@ -2398,23 +2398,23 @@ async function promptInstall(deferredPrompt) {
 /* ---------- 图标 ---------- */
 
 const ICONS = {
-  logo: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M17.67 5.32 17.62 5.14 17.61 5 1 5 1 6 17.13 6ZM11.67 9 12.19 8.7 12.58 8.53 13.02 8.4 13.45 8.31 13.88 8.26 14.31 8.26 14.74 8.3 15.25 8.41 15.57 8 1 8 1 9ZM9.79 11.79 9.9 11.37 10.03 11 1 11 1 12 9.75 12ZM23.4 3.74 23.38 3.6 23.27 3.48 20.82 1.57 20.72 1.51 20.63 1.48 20.49 1.52 20.41 1.6 20.33 1.71 18.44 5 18.77 5.26 15.54 9.39 15.18 9.26 14.73 9.15 14.26 9.1 13.91 9.1 13.45 9.16 13.11 9.24 12.67 9.4 12.35 9.56 12.15 9.68 11.87 9.89 11.52 10.2 11.3 10.47 11.16 10.66 10.92 11.06 10.74 11.49 10.67 11.71 10.59 12.06 10.54 12.52 10.55 12.99 10.04 12.98 9.57 13.01 9.11 13.09 8.8 13.17 8.51 13.27 8.08 13.45 7.8 13.59 7.53 13.76 7.28 13.94 7.04 14.13 6.7 14.45 6.39 14.81 6.12 15.19 5.89 15.6 5.7 16.03 5.55 16.47 5.45 16.93 5.39 17.39 5.38 17.86 5.41 18.33 5.49 18.79 5.62 19.24 5.79 19.68 6 20.09 6.25 20.49 6.54 20.86 6.86 21.2 7.21 21.5 7.6 21.77 8 22.01 8.43 22.2 8.87 22.34 9.33 22.45 9.8 22.5 10.26 22.51 10.73 22.48 11.19 22.4 11.64 22.28 12.08 22.11 12.5 21.9 12.89 21.65 13.26 21.36 13.6 21.04 13.81 20.8 14 20.56 14.26 20.17 14.41 19.89 14.54 19.61 14.65 19.32 14.75 19.02 14.82 18.72 14.87 18.41 14.91 18.1 14.92 17.79 14.91 17.48 14.88 17.16 14.84 16.86 14.77 16.55 14.66 16.21 15.12 16.1 15.56 15.94 15.77 15.84 16.08 15.66 16.45 15.38 16.7 15.14 16.86 14.96 17.14 14.59 17.36 14.18 17.53 13.74 17.64 13.28 17.69 12.82 17.68 12.35 17.63 12 17.51 11.55 17.39 11.22 17.17 10.81 16.95 10.49 20.18 6.36 20.51 6.62 23.24 3.99 23.34 3.88ZM12.27 17.25 12.18 17.45 12.06 17.63 11.88 17.83 11.69 17.98 11.44 18.13 11.22 18.22 10.94 18.29 10.7 18.32 10.42 18.31 10.21 18.27 10.01 18.2 9.83 18.1 9.68 17.97 9.55 17.79 9.47 17.59 9.44 17.4 9.45 17.21 9.49 17.05 9.57 16.86 9.68 16.68 9.83 16.5 9.96 16.38 10.16 16.24 10.33 16.14 10.55 16.05 10.78 15.98 10.97 15.95 11.21 15.95 11.39 15.96 11.6 16.01 11.8 16.09 11.96 16.18 11.96 12.48 12.67 12.48 12.67 13.3 12.92 13.58 13.51 14.17 13.72 14.44 13.82 14.59 13.97 14.91 14.02 15.08 14.06 15.27 14.08 15.48 14.07 15.7 14.04 15.94 13.96 15.68 13.85 15.44 13.73 15.24 13.53 14.98 13.38 14.84 13.13 14.67 12.87 14.54 12.67 14.47 12.67 17.25ZM10.65 20.4 10.13 21.06 6.94 18.57 7.45 17.91ZM5.26 15 5.63 14.43 5.98 14 1 14 1 15ZM4.55 18 4.55 17.5 4.59 17 1 17 1 18ZM24 6 24 5 23.4 5 22.36 6ZM24 9 24 8 19.96 8 19.18 9ZM18.2 11.01 18.35 11.44 18.48 12 24 12 24 11ZM18.32 14 18.11 14.54 17.86 15 24 15 24 14ZM15.7 17 15.75 17.62 15.75 18 24 18 24 17Z" fill="currentColor" fill-rule="evenodd"/></svg>',
-  back: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M15 18l-6-6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  settings: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="15" cy="7" r="2.2" stroke="currentColor" stroke-width="1.9"/><circle cx="8" cy="17" r="2.2" stroke="currentColor" stroke-width="1.9"/></svg>',
-  home: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4.5 10.5L12 4l7.5 6.5V20a1 1 0 01-1 1h-4v-6h-5v6h-4a1 1 0 01-1-1v-9.5z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
-  check: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  lock: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="5.5" y="10.5" width="13" height="9.5" rx="2.2" stroke="currentColor" stroke-width="1.8"/><path d="M8.5 10.5V8a3.5 3.5 0 017 0v2.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
-  speaker: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4.5 10v4h3.2L12 17.5v-11L7.7 10H4.5z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M15.2 9.2a4 4 0 010 5.6M17.8 6.8a7.4 7.4 0 010 10.4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
-  install: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 4v10m0 0l-3.5-3.5M12 14l3.5-3.5M5 16v3.5h14V16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  refresh: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M19 8.5A7.5 7.5 0 105 12" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M19 4.5v4.2h-4.2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  trash: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 7h14M9 7V5.2h6V7M7.5 7l.7 12h7.6l.7-12M10 10.5v5M14 10.5v5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  info: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.2" stroke="currentColor" stroke-width="1.7"/><path d="M12 11v5M12 8.2h.01" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
-  download: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 4v10m0 0l-3.6-3.6M12 14l3.6-3.6M5 17.5V19a1 1 0 001 1h12a1 1 0 001-1v-1.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  upload: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 15V5m0 0L8.4 8.6M12 5l3.6 3.6M5 17.5V19a1 1 0 001 1h12a1 1 0 001-1v-1.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  target: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.2" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="4.4" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/></svg>',
-  copy: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="9" y="9" width="10.5" height="10.5" rx="2.4" stroke="currentColor" stroke-width="1.8"/><path d="M15 6.5V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7a2 2 0 002 2h.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
-  share: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 15V4.5m0 0L8.2 8.3M12 4.5l3.8 3.8M6.5 11.5H6a1.5 1.5 0 00-1.5 1.5v6A1.5 1.5 0 006 20.5h12a1.5 1.5 0 001.5-1.5v-6a1.5 1.5 0 00-1.5-1.5h-.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  arrowRight: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4.5 12h14M13 6.5l5.5 5.5L13 17.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  home: '<path d="M3 11Q3 10 4 9L11 3Q12 2 13 3L20 9Q21 10 21 11V18Q21 21 18 21H14V15H10V21H6Q3 21 3 18Z"/>',
+  book: '<path d="M3 5Q3 3 5 3H19Q21 3 21 5V19H6Q4 19 4 20H20V22H5Q3 22 3 20Z"/><path d="M12 3H17V12L14.5 10L12 12Z" fill="#a7d9c0"/>',
+  settings: '<path fill-rule="evenodd" d="M9 2H15L16 5L19 5L22 10L20 12L22 14L19 19L16 19L15 22H9L8 19L5 19L2 14L4 12L2 10L5 5L8 5ZM16 12a4 4 0 1 1-8 0a4 4 0 1 1 8 0"/>',
+  target: '<path d="M3 4V11H10L7.5 8.5A6 6 0 1 1 6 15L3 16A9.4 9.4 0 1 0 5.2 6.2Z"/><circle cx="12" cy="12" r="3.3"/>',
+  back: '<path d="M15 5L8 12L15 19" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round" fill="none"/>',
+  arrowRight: '<path d="M9 5L16 12L9 19" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round" fill="none"/>',
+  install: '<path d="M10.5 2H13.5V10H18L12 16L6 10H10.5Z"/><rect x="3" y="18" width="18" height="3.5" rx="1.75"/>',
+  lock: '<path fill-rule="evenodd" d="M6 10V8a6 6 0 1 1 12 0V10Q21 10 21 13V18Q21 21 18 21H6Q3 21 3 18V13Q3 10 6 10ZM9 10H15V8a3 3 0 1 0-6 0ZM13.5 15a1.5 1.5 0 1 0-3 0V17a1.5 1.5 0 1 0 3 0Z"/>',
+  check: '<path d="M2 12l2.5-2.5L10 15 20 4.5 22.5 7 10 20Z"/>',
+  info: '<path fill-rule="evenodd" d="M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M10.5 6v3h3V6zm0 5v7h3v-7z"/>',
+  speaker: '<path d="M2 8H7L13 3V21L7 16H2ZM16 8Q20 12 16 16L14.5 14.5Q17 12 14.5 9.5ZM19 4Q27 12 19 20L17.5 18.2Q24 12 17.5 5.8Z"/>',
+  refresh: '<path d="M3 3V11H11L8 8A6 6 0 1 1 6 15L3 16A9.4 9.4 0 1 0 5.2 6.2Z"/>',
+  trash: '<path d="M4 8H20L18.6 20Q18.5 22 16 22H8Q5.5 22 5.4 20ZM3 4H9V2H15V4H21V6H3Z"/>',
+  download: '<path d="M10.5 2H13.5V10H18L12 16L6 10H10.5Z"/><rect x="3" y="18" width="18" height="3.5" rx="1.75"/>',
+  upload: '<path d="M10.5 16H13.5V8H18L12 2L6 8H10.5Z"/><rect x="3" y="18" width="18" height="3.5" rx="1.75"/>',
+  copy: '<rect x="8" y="7" width="13" height="15" rx="3"/><path d="M3 17V5Q3 2 6 2H16V5H6V17Z"/>',
+  share: '<path d="M6 10L18 4V7L8 12L18 17V20L6 14Z"/><circle cx="6" cy="12" r="4"/><circle cx="18" cy="5" r="3.5"/><circle cx="18" cy="19" r="3.5"/>',
 };
 
 const APP_VERSION = '1.3.0';
@@ -2452,7 +2452,8 @@ function esc(value) {
 }
 
 function icon(name) {
-  return ICONS[name] || '';
+  if (name === 'logo') return '<img src="./icons/icon-b.svg" alt="" width="40" height="40">';
+  return `<svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor">${ICONS[name] || ''}</svg>`;
 }
 
 function parseRoute() {
@@ -2555,7 +2556,7 @@ function renderBottomNav(active) {
       ${icon('home')}<span>关卡</span>
     </button>
     <button class="nav-item ${active === 'mistakes' ? 'is-active' : ''}" data-action="navigate" data-route="#/mistakes" ${active === 'mistakes' ? 'aria-current="page"' : ''}>
-      ${icon('target')}<span>错题本</span>${count ? `<b class="badge">${count}</b>` : ''}
+      ${icon('book')}<span>错题本</span>${count ? `<b class="badge">${count}</b>` : ''}
     </button>
     <button class="nav-item ${active === 'settings' ? 'is-active' : ''}" data-action="navigate" data-route="#/settings" ${active === 'settings' ? 'aria-current="page"' : ''}>
       ${icon('settings')}<span>设置</span>
@@ -2583,9 +2584,13 @@ function renderMistakes() {
 function goalMarkup() {
   const { count } = todayPractice(state.progress);
   const goal = state.settings.dailyGoal;
-  return `<div class="goal-line"><strong>今日目标：练${goal}题</strong>
-      <span>${count >= goal ? '今日完成 · ' : ''}${count}/${goal}</span></div>
-    <progress aria-label="今日进度" max="${goal}" value="${Math.min(count, goal)}"></progress>`;
+  const percent = Math.min(100, count / goal * 100);
+  return `<div class="daily-ring" style="--goal:${percent}%" role="progressbar"
+      aria-label="今日目标" aria-valuemin="0" aria-valuemax="${goal}" aria-valuenow="${Math.min(count, goal)}"
+      aria-valuetext="今日已练 ${count} 题，目标 ${goal} 题">
+      <div><strong>${count}<small>/${goal}</small></strong>
+      <span>${count >= goal ? '今日完成' : '今日目标'}</span></div>
+    </div>`;
 }
 
 function renderHome() {
@@ -2607,19 +2612,21 @@ function renderHome() {
 
   const groups = groupLevels();
   const installButton = state.installPrompt && !isStandalone()
-    ? `<button class="btn btn--tonal hero__install" data-action="install">${icon('install')} 添加到主屏幕</button>`
+    ? `<button class="btn hero__install" data-action="install">${icon('install')} 添加到主屏幕</button>`
     : '';
 
   const practice = getPracticeSummary(state.progress, state.settings);
   const weak = mistakes();
+  const frets = `${Math.min(...nextLevel.frets)}–${Math.max(...nextLevel.frets)} 品`;
+  const strings = `${Math.min(...nextLevel.strings)}–${Math.max(...nextLevel.strings)} 弦`;
   const weakPreview = weak.slice(0, 3).map((item) => item.note.pitch.name).join('、');
   // 只有真正答错过 / 反复没记住的音才进弱项（见 levels.js isWeakEntry），刚开始练不会出现。
   const focusCard = weak.length > 0
     ? `<button class="focus-card" data-action="start-focus">
         <span class="focus-card__icon" aria-hidden="true">${icon('target')}</span>
         <span class="focus-card__main">
-          <span class="focus-card__title">错题回炉 · ${weak.length} 个音</span>
-          <span class="focus-card__desc">${esc(weakPreview)}${weak.length > 3 ? ' 等' : ''}容易出错，专门练一组巩固</span>
+          <span class="focus-card__title">错题回炉</span>
+          <span class="focus-card__desc">${weak.length} 个音待巩固 · ${esc(weakPreview)}${weak.length > 3 ? ' 等' : ''}</span>
         </span>
         <span class="focus-card__chevron" aria-hidden="true">${icon('arrowRight')}</span>
       </button>`
@@ -2629,25 +2636,27 @@ function renderHome() {
   view.innerHTML = `
     <div class="screen home-screen">
       <section class="hero">
-        <div id="daily">${goalMarkup()}</div>
-        <p class="hero__eyebrow">第 ${nextLevel.order} 关　·　${Math.min(...nextLevel.frets)}–${Math.max(...nextLevel.frets)} 品</p>
-        <h2 class="hero__title">${esc(nextLevel.title)}</h2>
-        <p class="hero__desc">${nextLevel.naturalsOnly ? '自然音' : '含升降号'} · ${levelHintText(nextLevel)}</p>
+        <div class="hero-summary">
+          <div>
+            <p class="hero__eyebrow">第 ${nextLevel.order} 关 · ${esc(nextLevel.title.split(' · ')[0])}</p>
+            <h2 class="hero__title">${strings} · ${frets}</h2>
+            <p class="hero__desc">${nextLevel.naturalsOnly ? '自然音' : '含升降号'} · ${levelHintText(nextLevel)}</p>
+          </div>
+          <div id="daily">${goalMarkup()}</div>
+        </div>
         <button class="btn btn--filled btn--block" data-action="start-level" data-level="${nextLevel.id}">
           ${practice.practiced ? '继续练习' : '开始练习'} ${icon('arrowRight')}
         </button>
       </section>
       ${focusCard}
-      <div class="hero__stats">
-        <strong>全指板进度 ${overall.progressPercent}%</strong>
-        <span class="hero__stats-sub">已练 ${overall.practiced}/${overall.total} 个音 · ${overall.mastered} 个达标</span>
-      </div>
-      ${installButton}
-
       <section class="section">
         <div class="section-head">
           <h2 class="section-title">关卡</h2>
-          <p class="section-subtitle">百分比是掌握进度，分数是达标音数</p>
+          ${installButton}
+        </div>
+        <div class="hero__stats">
+          <span>全指板进度 ${overall.progressPercent}%</span>
+          <span class="hero__stats-sub">已练 ${overall.practiced}/${overall.total} 个音 · ${overall.mastered} 个达标</span>
         </div>
         ${groups.map((group) => `
           <div class="group-label">${esc(group.title)}</div>
@@ -2658,6 +2667,7 @@ function renderHome() {
       </section>
 
       <div class="rule-note">
+        百分比是掌握进度，分数是达标音数。<br>
         <strong>解锁规则：</strong>本关所有音达到 ${MASTERY_LEVEL} 级熟练度（共 5 级），且最近一组正确率达到 90%，就会解锁下一关。熟悉之后，也可以在设置里打开“解锁全部关卡”。
       </div>
 
@@ -2716,14 +2726,14 @@ function renderLevelCard(level) {
           <span class="level-title">${esc(level.title)}</span>
           ${complete ? '<span class="tag tag--success">已完成</span>' : ''}
         </span>
-        <span class="level-desc">${esc(level.description)}</span>
+        <span class="level-desc sr-only">${esc(level.description)}</span>
         <span class="level-tags">${tags.join('')}</span>
       </span>
-      <span class="level-side" aria-hidden="true">
+      <span class="level-side">
         ${unlocked
           ? `<span class="progress-ring" style="${progressRingStyle(status.progressPercent)}"><span class="progress-ring__text">${status.progressPercent}%</span></span>
              <span class="level-side__label">${status.mastered}/${status.total}</span>`
-          : `<span class="level-lock">${icon('lock')}</span><span class="level-side__label">未解锁</span>`}
+          : `<span class="level-side__label">未解锁</span>`}
       </span>
     </button>`;
 }
@@ -3081,9 +3091,10 @@ function renderQuiz() {
   const currentNumber = feedback
     ? session.firstAttempts
     : Math.min(session.firstAttempts + 1, session.total);
-  const progressPercent = session.total
-    ? (session.firstAttempts / session.total) * 100
-    : 0;
+  const segments = Array.from({ length: session.total }, (_, i) => {
+    const status = i < session.firstAttempts ? 'done' : i === currentNumber - 1 ? 'current' : 'pending';
+    return `<span class="segment segment--${status}"></span>`;
+  }).join('');
   const showString = card.displayString;
   const isRetryCard = feedback ? !feedback.firstAttempt : card.isRetry;
   const prompt = state.settings.answerMode === 'fretboard'
@@ -3092,15 +3103,13 @@ function renderQuiz() {
       ? '这个音的唱名是？'
       : '这个音的音名是？';
 
-  const stringChip = showString
-    ? `<span class="chip">指定弦：${CIRCLED_NUMBERS[card.note.string]} 弦</span>` : '';
-  const boardMode = state.settings.answerMode === 'fretboard';
+  const range = `${Math.min(...level.frets)}–${Math.max(...level.frets)} 品`;
   const count = `${isRetryCard ? '复习 · ' : ''}第 ${currentNumber} / ${session.total} 张`;
   const reveal = '<button class="btn quiz-reveal" data-action="reveal">直接看答案</button>';
+  const context = showString ? `指定 ${CIRCLED_NUMBERS[card.note.string]} 弦` : range;
   renderAppBar({
     title: level.shortTitle,
-    subtitle: boardMode ? count : '',
-    actions: boardMode ? (feedback ? '' : reveal) : `<span class="quiz-count">${count}</span>`,
+    actions: `<span class="quiz-range${showString ? ' is-specified' : ''}">${context}</span><span class="quiz-count">${count}</span>`,
     back: true,
   });
   renderBottomNav('home');
@@ -3117,7 +3126,7 @@ function renderQuiz() {
     <div class="screen quiz-screen">
       <div class="quiz-progress">
         <div class="progress-track" role="progressbar" aria-label="本组进度" aria-valuemin="0" aria-valuemax="${session.total}" aria-valuenow="${session.firstAttempts}">
-          <div class="progress-fill" style="width:${progressPercent}%"></div>
+          ${segments}
         </div>
       </div>
 
@@ -3127,10 +3136,9 @@ function renderQuiz() {
 
       ${feedback ? '' : `<div class="prompt-row">
         ${card.hint ? `<strong class="retry-hint">${esc(card.hint.text)}</strong>` : `<p class="prompt">${prompt}</p>`}
-        ${stringChip}
+        ${reveal}
       </div>`}
       ${answerArea}
-      ${feedback || boardMode ? '' : reveal}
     </div>`;
 
   drawStaff($('#quiz-staff'), card.note.pitch, {
@@ -3187,15 +3195,9 @@ function renderQuiz() {
 
 function renderAnswerArea(card, level) {
   if (state.settings.answerMode === 'fretboard') {
-    const fretsLabel = level.frets.includes(0)
-      ? `0–${Math.max(...level.frets)} 品`
-      : `${Math.min(...level.frets)}–${Math.max(...level.frets)} 品`;
     return `
       <div class="fingerboard-card">
-        <div class="fb-caption">
-          <span>点亮一个位置</span>
-          <span>${esc(fretsLabel)}${level.frets.length > 9 ? ' · 左右滑动' : ''}</span>
-        </div>
+        ${level.frets.length > 9 ? '<div class="fb-caption">0–12 品 · 左右滑动</div>' : ''}
         <div id="quiz-board"></div>
         <div class="fb-legend">
           <span class="fb-legend__item"><i class="fb-legend__dot"></i> 答后绿色</span>

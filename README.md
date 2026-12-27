@@ -45,10 +45,10 @@ guitar-staff-flashcards/
 ├── social/
 │   └── og-image.png            # 1200×630 分享卡片图（og:image / twitter:image），不进预缓存
 ├── icons/
-│   ├── icon.svg                # 可缩放图标
-│   ├── icon-192.png
-│   ├── icon-512.png
-│   ├── icon-maskable-512.png
+│   ├── icon-b.svg                # 可缩放图标
+│   ├── icon-b-192.png
+│   ├── icon-b-512.png
+│   ├── icon-b-maskable-512.png
 │   ├── apple-touch-icon.png
 │   ├── favicon.svg
 │   └── favicon-32.png
