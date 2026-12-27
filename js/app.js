@@ -1774,23 +1774,91 @@ function onBeforeUnload(event) {
 function showGuide() {
   const dialog = $('#guide');
   const pages = [
-    ['从下往上数', '五条线从下往上数，夹在两条线中间的空白叫“间”。',
-      `<svg viewBox="0 0 300 168" role="img" aria-label="从下往上，第一线、第一间，直到第五线">
-        ${[1,2,3,4,5].map(n => `<path d="M60 ${186-34*n}h174" stroke="currentColor" stroke-width="2"/>
-          <text x="12" y="${191-34*n}">第${n}线</text>
-          ${n < 5 ? `<text x="244" y="${174-34*n}">第${n}间</text>` : ''}`).join('')}
-        <ellipse cx="110" cy="152" rx="11" ry="8"/><ellipse cx="183" cy="135" rx="11" ry="8"/>
-      </svg>`],
-    ['唱名和音名', '唱出左边的唱名，记住右边的音名。',
-      `<div class="syllables">${['do=C','re=D','mi=E','fa=F','sol=G','la=A','si=B'].map(x => `<b>${x}</b>`).join('')}</div>`],
-    ['认识吉他指板', '1 弦最细，6 弦最粗。不按弦就是空弦（0 品），从琴枕往琴身依次数第 1、2、3 品。',
-      `<svg viewBox="0 0 300 170" role="img" aria-label="上细下粗，向右增加品位">
-        ${[1,2,3,4,5,6].map(n => `<text x="5" y="${22+22*n}">${n}弦</text>
-          <path d="M40 ${17+22*n}H286" stroke="currentColor" stroke-width="${n*0.7}"/>`).join('')}
-        ${['空弦','1品','2品','3品'].map((x,i) => `<text x="${50+i*62}" y="18">${x}</text>
-          <path d="M${94+i*62} 29v128" stroke="currentColor" stroke-width="${i ? 2 : 6}"/>`).join('')}
-      </svg>`],
+    ['跟着音符往上走', '五条线，四个间，都从下往上数。', '轻点谱面，让音符向上跳一格'],
+    ['给唱名找个搭档', '上面是唱名，下面是对应的音名。', '点一块积木，看看它的搭档'],
+    ['在指板上按一按', '1 弦最细，6 弦最粗。空弦就是不按弦。', '切换空弦和 1 品，看看按弦点的变化'],
   ];
+  const green = '#155340';
+  const gold = '#ffcd6d';
+  const repeat = (count, draw) => Array.from({length:count}, (_, i) => draw(i)).join('');
+  const label = (x,y,value,color=green) =>
+    `<text x="${x}" y="${y}" text-anchor="middle" font-size="14" font-weight="bold" fill="${color}">${value}</text>`;
+  const line = (d,color,width=2) =>
+    `<path d="${d}" stroke="${color}" stroke-width="${width}" stroke-linecap="round" fill="none"/>`;
+  const diagram = content => `<svg aria-hidden="true" viewBox="0 0 300 264">${content}</svg>`;
+
+  function staff(card, status) {
+    const button = document.createElement('button');
+    button.className = 'illustration';
+    card.prepend(button);
+    let step = 0;
+    function draw() {
+      const space = step % 2;
+      const x = 77 + step * 18;
+      const y = 212 - step * 20;
+      const name = n => `第 ${Math.floor(n/2)+1} ${n%2?'间':'线'}`;
+      const band = space ? `<rect x="50" y="${y-20}" width="200" height="40" fill="#fff0cc"/>` : '';
+      button.innerHTML = diagram(band + repeat(5, i =>
+        line('M50 '+(212-40*i)+'h200',green,step===2*i?4:2) +
+        label(26,218-i*40,'第'+(i+1)+'线') +
+        (i<4 ? label(274,198-i*40,'第'+(i+1)+'间','#805007') : '')) +
+        '<path d="M77 212L221 52" stroke="#b6cfc2" stroke-dasharray="2 6"/>' +
+        repeat(9,i=>`<ellipse cx="${77+18*i}" cy="${212-20*i}" rx="6" ry="5"
+          fill="${i%2?gold:green}" opacity="${i > step ? 0.25 : 1}"/>`) +
+        `<g transform="translate(${x} ${y})">
+          <ellipse rx="16" ry="11" fill="${space?gold:green}"/>
+          ${line('M15 0V-42q14 7 9 19',green,3)}
+          ${line('M-5 0h.2m8 0h.2',space?green:'white',3)}
+        </g>` + label(150,251,step===8?'到顶啦！再点一次回到第 1 线':'从最下面的第 1 线出发'));
+      button.setAttribute('aria-label', step===8?'回到第 1 线':'音符向上移动一格');
+      status.innerHTML = `${step ? name(step-1)+' → ' : ''}<span class="active">${name(step)}</span>${step<8?' → '+name(step+1):''}`;
+      status.querySelector('span').setAttribute('aria-current','step');
+      status.setAttribute('aria-label','当前音符在'+name(step));
+    }
+    button.onclick = () => { step = (step+1)%9; draw(); };
+    draw();
+  }
+
+  function pairs(card, status) {
+    const notes = ['do','re','mi','fa','sol','la','si'];
+    const keys = document.createElement('div');
+    keys.className = 'keys';
+    card.prepend(keys);
+    keys.innerHTML = notes.map((note,i)=>`<button class="key" aria-label="唱名 ${note}，音名 ${'CDEFGAB'[i]}">${note}<b>${'CDEFGAB'[i]}</b></button>`).join('');
+    function select(i) {
+      Array.from(keys.children).forEach((key,j)=>key.setAttribute('aria-pressed',i===j));
+      status.innerHTML = `唱名　${notes[i]} ＝ <span class="active">音名　<em>${'CDEFGAB'[i]}</em></span>`;
+    }
+    Array.from(keys.children).forEach((key,i)=>{ key.onclick=()=>select(i); });
+    select(4);
+  }
+
+  function fretboard(card, status) {
+    const board = document.createElement('button');
+    board.className = 'illustration';
+    card.prepend(board);
+    status.removeAttribute('role');
+    status.innerHTML = '<button>空弦 · 0 品</button><button>2 弦 · 1 品</button>';
+    const [open, pressed] = status.children;
+    function select(stopped) {
+      open.setAttribute('aria-pressed',!stopped);
+      pressed.setAttribute('aria-pressed',stopped);
+      board.setAttribute('aria-label', '从琴枕向右往琴身数品。当前是 2 弦'+(stopped?' 1 品，切换到空弦':'空弦，切换到 1 品'));
+      board.innerHTML = diagram(
+        '<rect x="87" y="40" width="196" height="163" rx="6" fill="#f5f2e7"/>' +
+        ['空弦','1 品','2 品','3 品'].map((n,i)=>label([62,121,186,251][i],26,n)+
+          line('M'+(89+64*i)+' 40V203',i?'#b9b7a8':green,i?3:8)).join('') +
+        repeat(6,i=>label(22,57+i*28,(i+1)+'弦')+line('M44 '+(52+i*28)+'H282','#476157',1+i*.63)) +
+        `<circle cx="62" cy="80" r="${stopped?10:14}" stroke="${green}" stroke-width="${stopped?2:5}" fill="${stopped?'white':gold}"/>` +
+        (stopped ? `<circle cx="135" cy="80" r="14" stroke="${green}" stroke-width="6" fill="${gold}"/>` : '') +
+        label(89,227,'琴枕') + line('M121 221h145m-7 -6 7 6 -7 6',green) + label(199,248,'往琴身数品'));
+      board.onclick = () => select(!stopped);
+    }
+    open.onclick = () => select(false);
+    pressed.onclick = () => select(true);
+    select(true);
+  }
+
   function finish(start) {
     state.settings.guided = true;
     saveSettings(state.settings);
@@ -1798,10 +1866,15 @@ function showGuide() {
     if (start) startLevel(LEVELS[0].id);
   }
   function page(i) {
-    const [title, text, diagram] = pages[i];
-    dialog.innerHTML = `<small>新手引导 · ${i+1}/3</small><h2 id="guide-title" tabindex="-1">${title}</h2>
-      ${diagram}<p>${text}</p><div class="goal-options"><button class="btn" id="skip">跳过</button>
-      <button class="btn btn--filled" id="advance">${i === 2 ? '开始第1关' : '下一步'}</button></div>`;
+    const [title, text, hint] = pages[i];
+    dialog.innerHTML = `<div><header><img alt="" src="./icons/icon-b.svg">新手引导　${i+1} / 3<button id="skip">跳过</button></header>
+      <section aria-hidden="true">${repeat(3,k=>`<i class="${k<=i?'done':''}"></i>`)}</section></div>
+      <div><h2 id="guide-title" tabindex="-1">${title}</h2><p>${text}</p></div>
+      <div><article><footer role="status" aria-atomic="true"></footer></article><aside>${hint}</aside></div>
+      <button class="go" id="advance">${i === 2 ? '开始第1关' : '下一步'}</button>`;
+    [staff,pairs,fretboard][i](dialog.querySelector('article'), dialog.querySelector('footer'));
+    dialog.scrollTop = 0;
+
     $('#skip').onclick = () => finish(false);
     $('#advance').onclick = () => i === 2 ? finish(true) : page(i+1);
     $('#guide-title').focus();
