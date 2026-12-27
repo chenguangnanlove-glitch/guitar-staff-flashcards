@@ -2583,7 +2583,8 @@ function renderMistakes() {
 function goalMarkup() {
   const { count } = todayPractice(state.progress);
   const goal = state.settings.dailyGoal;
-  return `<strong>今日目标：练${goal}题</strong>　${count}/${goal} ${count >= goal ? '今日完成' : ''}
+  return `<div class="goal-line"><strong>今日目标：练${goal}题</strong>
+      <span>${count >= goal ? '今日完成 · ' : ''}${count}/${goal}</span></div>
     <progress aria-label="今日进度" max="${goal}" value="${Math.min(count, goal)}"></progress>`;
 }
 
@@ -2628,31 +2629,20 @@ function renderHome() {
   view.innerHTML = `
     <div class="screen home-screen">
       <section class="hero">
-        <p class="hero__eyebrow">高音谱号 · 固定唱名 · 标准调弦</p>
-        <h1 class="hero__title">把五线谱，<br>变成手上的位置。</h1>
-        <p class="hero__desc">从第一把位开始，认清谱上的音，再把它和音名、唱名、指板位置连起来。</p>
-        <div class="hero__visual">
-          <div class="hero__staff" id="hero-staff"></div>
-        </div>
-        <div class="hero__stats">
-          <div class="progress-ring" style="${progressRingStyle(practice.practiced ? overall.progressPercent : 0)}" aria-hidden="true">
-            <span class="progress-ring__text">${practice.practiced ? `${overall.progressPercent}%` : '—'}</span>
-          </div>
-          <div class="hero__stats-text">
-            <div class="hero__stats-title">${practice.practiced ? `全指板进度 ${overall.progressPercent}%` : '还没有练习记录'}</div>
-            <div class="hero__stats-sub">${practice.practiced
-              ? `已练 ${overall.practiced} / ${overall.total} 个音 · ${overall.mastered} 个达标`
-              : `全指板共 ${overall.total} 个音`}</div>
-          </div>
-          <button class="btn btn--tonal" data-action="start-level" data-level="${nextLevel.id}">
-            ${practice.practiced ? '继续' : '开始'} ${icon('arrowRight')}
-          </button>
-        </div>
-        ${installButton}
+        <div id="daily">${goalMarkup()}</div>
+        <p class="hero__eyebrow">第 ${nextLevel.order} 关　·　${Math.min(...nextLevel.frets)}–${Math.max(...nextLevel.frets)} 品</p>
+        <h2 class="hero__title">${esc(nextLevel.title)}</h2>
+        <p class="hero__desc">${nextLevel.naturalsOnly ? '自然音' : '含升降号'} · ${levelHintText(nextLevel)}</p>
+        <button class="btn btn--filled btn--block" data-action="start-level" data-level="${nextLevel.id}">
+          ${practice.practiced ? '继续练习' : '开始练习'} ${icon('arrowRight')}
+        </button>
       </section>
-
-      <section id="daily" class="learning-card">${goalMarkup()}</section>
       ${focusCard}
+      <div class="hero__stats">
+        <strong>全指板进度 ${overall.progressPercent}%</strong>
+        <span class="hero__stats-sub">已练 ${overall.practiced}/${overall.total} 个音 · ${overall.mastered} 个达标</span>
+      </div>
+      ${installButton}
 
       <section class="section">
         <div class="section-head">
@@ -2671,6 +2661,10 @@ function renderHome() {
         <strong>解锁规则：</strong>本关所有音达到 ${MASTERY_LEVEL} 级熟练度（共 5 级），且最近一组正确率达到 90%，就会解锁下一关。熟悉之后，也可以在设置里打开“解锁全部关卡”。
       </div>
 
+      <div class="hero__visual">
+        <p>示例谱面 · 高音谱号 · 固定唱名 · 标准调弦</p>
+        <div class="hero__staff" id="hero-staff"></div>
+      </div>
       ${renderAuthorLine('home-author')}
     </div>`;
 
@@ -3098,22 +3092,18 @@ function renderQuiz() {
       ? '这个音的唱名是？'
       : '这个音的音名是？';
 
-  const chips = [];
-  if (showString) {
-    chips.push(`<span class="chip">指定弦：${CIRCLED_NUMBERS[card.note.string]} 弦</span>`);
-  }
-  if (!feedback && card.isRetry) chips.push('<span class="chip chip--warn">再练一次</span>');
-  if (feedback) {
-    chips.push(`<span class="chip chip--neutral">${feedback.correct ? '已答对' : feedback.viewed ? '已看答案' : '答错了'}</span>`);
-  }
-
+  const stringChip = showString
+    ? `<span class="chip">指定弦：${CIRCLED_NUMBERS[card.note.string]} 弦</span>` : '';
+  const boardMode = state.settings.answerMode === 'fretboard';
+  const count = `${isRetryCard ? '复习 · ' : ''}第 ${currentNumber} / ${session.total} 张`;
+  const reveal = '<button class="btn quiz-reveal" data-action="reveal">直接看答案</button>';
   renderAppBar({
     title: level.shortTitle,
-    subtitle: `第 ${currentNumber} / ${session.total} 张`,
+    subtitle: boardMode ? count : '',
+    actions: boardMode ? (feedback ? '' : reveal) : `<span class="quiz-count">${count}</span>`,
     back: true,
   });
   renderBottomNav('home');
-
 
   const answerArea = feedback ? renderFeedback(feedback) : renderAnswerArea(card, level);
   const staffAria = staffAriaDescription(card.note.pitch, {
@@ -3126,10 +3116,6 @@ function renderQuiz() {
   view.innerHTML = `
     <div class="screen quiz-screen">
       <div class="quiz-progress">
-        <div class="quiz-progress__head">
-          <span>${isRetryCard ? '复习' : '新题'} · ${esc(level.shortTitle)}</span>
-          <span class="quiz-progress__count">${currentNumber} / ${session.total}</span>
-        </div>
         <div class="progress-track" role="progressbar" aria-label="本组进度" aria-valuemin="0" aria-valuemax="${session.total}" aria-valuenow="${session.firstAttempts}">
           <div class="progress-fill" style="width:${progressPercent}%"></div>
         </div>
@@ -3139,12 +3125,12 @@ function renderQuiz() {
         <div class="staff-card__staff" id="quiz-staff"></div>
       </div>
 
-      <div class="prompt-row"><p class="prompt">${prompt}</p></div>
-      <div class="chip-row">${chips.join('')}</div>
-
-      ${!feedback && card.hint ? `<strong class="retry-hint">${esc(card.hint.text)}</strong>` : ''}
+      ${feedback ? '' : `<div class="prompt-row">
+        ${card.hint ? `<strong class="retry-hint">${esc(card.hint.text)}</strong>` : `<p class="prompt">${prompt}</p>`}
+        ${stringChip}
+      </div>`}
       ${answerArea}
-      ${feedback ? '' : '<button class="btn btn--tonal" data-action="reveal">直接看答案</button>'}
+      ${feedback || boardMode ? '' : reveal}
     </div>`;
 
   drawStaff($('#quiz-staff'), card.note.pitch, {
@@ -3231,7 +3217,7 @@ function renderAnswerArea(card, level) {
 function renderFeedback(feedback) {
   const card = feedback.card;
   const pitch = card.note.pitch;
-  const title = feedback.correct ? (feedback.hinted ? '提示后答对' : '答对了') : feedback.viewed ? '已看答案' : '正确答案';
+  const title = feedback.correct ? (feedback.hinted ? '提示后答对' : '答对了') : feedback.viewed ? '已看答案' : '答错了 · 正确答案';
   const answer = answerMarkup(pitch);
   const detailParts = [
     card.note.positionLabel,
@@ -3247,7 +3233,7 @@ function renderFeedback(feedback) {
   let selectionNote = '';
   if (!feedback.correct && state.settings.answerMode === 'fretboard' && feedback.selection) {
     const selected = feedback.selection;
-    selectionNote = `<div class="feedback__retry">你点的是 ${CIRCLED_NUMBERS[selected.string]}弦${selected.fret === 0 ? '空弦' : `${selected.fret}品`}。${card.displayString ? `这道题指定了 ${CIRCLED_NUMBERS[card.note.string]} 弦。` : ''}</div>`;
+    selectionNote = `<div class="feedback__retry">你点了 ${CIRCLED_NUMBERS[selected.string]}弦${selected.fret === 0 ? '空弦' : `${selected.fret}品`}${card.displayString ? ` · 指定 ${CIRCLED_NUMBERS[card.note.string]} 弦` : ''}</div>`;
   }
 
   let retryText = '';
@@ -3267,24 +3253,24 @@ function renderFeedback(feedback) {
 
   return `
     <div class="feedback ${feedback.correct ? 'feedback--correct' : 'feedback--wrong'}" id="feedback-area">
-      <div class="feedback__head">
+      <div class="prompt-row feedback__head">
         <span class="feedback__icon">${feedback.correct ? icon('check') : icon('info')}</span>
         <span class="feedback__title">${title}</span>
+        <div class="feedback__answer">${answer}</div>
       </div>
-      <div class="feedback__answer">${answer}</div>
       <div class="feedback__detail">${detailParts.map(esc).join(' · ')}</div>
       ${selectionNote}
       ${retryNote}
-      <div class="feedback__actions">
-        <button class="btn btn--outline" data-action="listen">${icon('speaker')} 听一下</button>
-        <button class="btn btn--filled" data-action="next">${nextLabel}</button>
-      </div>
       <div class="feedback__board">
         <div class="fb-caption">
           <span>正确位置</span>
           <span>${card.displayString ? `只认 ${CIRCLED_NUMBERS[card.note.string]} 弦` : '同音位置都算对'}</span>
         </div>
         <div id="feedback-board"></div>
+      </div>
+      <div class="feedback__actions">
+        <button class="btn btn--outline" data-action="listen">${icon('speaker')} 听一下</button>
+        <button class="btn btn--filled" data-action="next">${nextLabel}</button>
       </div>
     </div>`;
 }
@@ -3445,7 +3431,6 @@ function renderResult() {
 
   renderAppBar({ title: '本组结果', subtitle: level.title, back: true });
   renderBottomNav('home');
-
 
   const unlockBanner = newlyUnlockedLevel
     ? `<div class="unlock-banner">
@@ -3636,6 +3621,10 @@ function render({ scrollToTop = false, preserveScroll = false, focusView = false
   state.route = route;
   if (route.name !== 'quiz') $('#quiz-live').textContent = '';
   applyTheme(state.settings.primaryColor);
+  const practicePage = route.name === 'home' || route.name === 'quiz';
+  document.body.classList.toggle('practice-page', practicePage);
+  document.body.classList.toggle('quiz-page', route.name === 'quiz');
+  document.body.classList.toggle('forest-theme', practicePage && state.settings.primaryColor === DEFAULT_SETTINGS.primaryColor);
   $('#view').classList.remove('view--no-nav');
   $('#view').classList.toggle('view--no-enter', preserveScroll);
 

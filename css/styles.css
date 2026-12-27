@@ -543,111 +543,75 @@ ul, ol {
 
 /* ---------- 首页 ---------- */
 
+/* 练习页沿用用户自选主色。 */
+body.practice-page {
+  background: #f8faf8;
+  --shadow-1: none;
+  --shadow-2: none;
+}
+
+body.forest-theme {
+  --primary: #23654e;
+  --primary-strong: #205440;
+  --primary-container: #deeee6;
+  --primary-rgb: 35, 101, 78;
+}
+
+body.practice-page::before { display: none; }
+
+body.practice-page .app-bar { background: #f8faf8; }
+
 .hero {
-  position: relative;
-  overflow: hidden;
-  padding: 22px 20px 16px;
-  border-radius: var(--radius-xl);
-  background:
-    linear-gradient(155deg, var(--primary-container) 0%, var(--surface) 72%);
-  border: 1px solid rgba(var(--primary-rgb), 0.1);
-  box-shadow: var(--shadow-2);
+  padding: 18px;
+  border-radius: 24px;
+  background: var(--primary-container);
+  color: var(--on-primary-container);
 }
 
-.hero::after {
-  content: "";
-  position: absolute;
-  width: 190px;
-  height: 190px;
-  right: -72px;
-  top: -92px;
-  border-radius: 50%;
-  background: rgba(var(--primary-rgb), 0.08);
-  pointer-events: none;
+.hero .btn, .feedback__actions .btn--filled {
+  background: var(--primary);
+  color: var(--on-primary);
+  box-shadow: none;
 }
 
-.hero__eyebrow {
+.goal-line, .hero__stats {
   display: flex;
   align-items: center;
-  gap: 7px;
-  color: var(--primary-strong);
-  font-size: 11.5px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
 }
 
-.hero__eyebrow::before {
-  content: "";
-  width: 18px;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--primary);
-}
+.goal-line { font-weight: 700; }
 
-.hero__title {
-  margin-top: 6px;
-  font-size: clamp(26px, 7vw, 32px);
-  line-height: 1.16;
-  letter-spacing: -0.035em;
-  font-weight: 800;
-}
-
-.hero__desc {
-  margin-top: 7px;
-  max-width: 26em;
-  color: var(--text-muted);
-  font-size: 13px;
-  line-height: 1.55;
-}
-
-.hero__visual {
-  margin: 10px -8px -8px;
-  position: relative;
-  z-index: 1;
-}
-
-.hero__staff {
-  min-height: 108px;
-}
-
-.hero__staff .staff-svg {
+#daily progress {
+  appearance: none;
   display: block;
   width: 100%;
-  height: auto;
+  height: 6px;
+  margin: 9px 0 18px;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(var(--primary-rgb), .15);
+  overflow: hidden;
 }
 
-.hero__stats {
-  display: flex;
-  align-items: center;
-  gap: 13px;
-  margin-top: 8px;
-  padding: 11px 12px;
-  border-radius: 18px;
-  background: rgba(255, 255, 255, 0.7);
-  border: 1px solid rgba(255, 255, 255, 0.8);
-  backdrop-filter: blur(6px);
-}
+#daily progress::-webkit-progress-bar { background: transparent; }
+#daily progress::-webkit-progress-value { background: var(--primary-strong); border-radius: 8px; }
+#daily progress::-moz-progress-bar { background: var(--primary-strong); }
 
-.hero__stats-text {
-  flex: 1;
-  min-width: 0;
-}
-
-.hero__stats-title {
-  font-size: 13.5px;
-  font-weight: 750;
-}
-
-.hero__stats-sub {
-  margin-top: 1px;
-  font-size: 11.5px;
-  color: var(--text-muted);
-}
-
-.hero__install {
-  margin-top: 10px;
-  width: 100%;
-}
+.hero__eyebrow, .hero__desc, .hero__stats-sub, .hero__visual { font-size: 13px; }
+.hero__title { margin: 4px 0; font-size: clamp(22px, 6vw, 26px); line-height: 1.3; }
+.hero__desc { margin-bottom: 16px; }
+.hero__stats { padding: 0 4px 14px; border-bottom: 1px solid var(--outline); }
+.hero__stats-sub, .hero__visual { color: var(--text-muted); }
+.hero__visual { text-align: center; }
+.hero__staff .staff-svg { display: block; width: min(100%, 344px); height: auto; margin: auto; }
+.home-screen .level-card { border-radius: 16px; }
+.home-screen .level-title, .home-screen .level-desc { white-space: normal; }
+.home-screen .level-topline { flex-wrap: wrap; }
+.home-screen .level-title { flex-basis: auto; }
 
 .progress-ring {
   --p: 0;
@@ -798,7 +762,7 @@ ul, ol {
 .level-desc {
   display: block;
   margin-top: 2px;
-  font-size: 11.5px;
+  font-size: 13px;
   color: var(--text-muted);
   white-space: nowrap;
   overflow: hidden;
@@ -963,27 +927,22 @@ ul, ol {
 
 /* ---------- 答题 ---------- */
 
-.quiz-screen {
-  gap: 14px;
-}
-
-.quiz-progress {
-  padding: 0 3px;
-}
-
-.quiz-progress__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 7px;
-  font-size: 11.5px;
-  color: var(--text-muted);
-  font-weight: 650;
-}
-
-.quiz-progress__count {
+body.quiz-page .app-bar__inner { min-height: 48px; padding-block: 2px; }
+.quiz-page .view { padding-top: 0; }
+.quiz-screen { gap: 10px; }
+.quiz-count { font-size: 14px; font-weight: 650; color: var(--primary-strong); }
+.quiz-screen .progress-fill { background: var(--primary); }
+.quiz-screen .staff-card { padding-block: 3px; border-radius: 18px; }
+.quiz-screen .prompt-row { gap: 6px; flex-wrap: wrap; line-height: 1.35; }
+.quiz-screen .retry-hint { font-size: 14px; }
+.quiz-reveal {
+  padding: 0 10px;
+  min-height: 44px;
+  align-self: center;
   color: var(--primary-strong);
-  font-weight: 800;
+  background: transparent;
+  box-shadow: none;
+  font-size: 14px;
 }
 
 .progress-track {
@@ -1013,14 +972,6 @@ ul, ol {
   font-size: 18px;
   font-weight: 750;
   letter-spacing: -0.02em;
-}
-
-.chip-row {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px;
-  min-height: 27px;
 }
 
 .answer-grid {
@@ -1259,40 +1210,11 @@ ul, ol {
 /* ---------- 反馈 ---------- */
 
 .feedback {
-  border-radius: var(--radius-lg);
-  padding: 15px;
-  border: 1px solid var(--outline);
-  background: var(--surface);
-  box-shadow: var(--shadow-1);
   animation: fade-up 0.22s ease both;
 }
 
-.feedback--correct {
-  background: var(--success-bg);
-  border-color: var(--success-border);
-}
-
-.feedback--wrong {
-  background: var(--error-bg);
-  border-color: var(--error-border);
-}
-
-.feedback__head {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-}
-
-.feedback__icon {
-  width: 30px;
-  height: 30px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  flex: none;
-  background: rgba(255, 255, 255, 0.7);
-}
-
+.feedback .feedback__head { justify-content: flex-start; }
+.feedback__icon { display: grid; place-items: center; }
 .feedback__icon svg {
   width: 18px;
   height: 18px;
@@ -1320,11 +1242,10 @@ ul, ol {
 }
 
 .feedback__answer {
-  margin-top: 10px;
-  font-size: 25px;
+  margin-left: auto;
+  font-size: 23px;
   line-height: 1.2;
   font-weight: 800;
-  letter-spacing: -0.03em;
 }
 
 .feedback__answer small {
@@ -1334,55 +1255,28 @@ ul, ol {
   letter-spacing: 0;
 }
 
-.feedback__detail {
-  margin-top: 4px;
+.feedback__detail, .feedback__retry {
+  padding: 0 4px;
+  font-size: 13px;
+  line-height: 1.45;
   color: var(--text-muted);
-  font-size: 12.5px;
 }
 
-.feedback__retry {
-  margin-top: 9px;
-  padding: 8px 11px;
-  border-radius: 11px;
-  background: rgba(255, 255, 255, 0.62);
-  color: var(--error-strong);
-  font-size: 11.5px;
-  line-height: 1.5;
-}
-
-/* 「听一下 / 下一题」吸附在视口底部，避免反馈卡片高度变化导致按钮跳动。 */
-.feedback__actions {
-  display: flex;
-  gap: 8px;
-  position: sticky;
-  bottom: calc(var(--nav-height) + var(--safe-bottom) + 8px);
-  z-index: 5;
-  margin: 13px -6px -6px;
-  padding: 6px;
-  border-radius: 22px;
-  background: rgba(255, 255, 255, 0.96);
-  box-shadow: 0 4px 18px rgba(24, 36, 28, 0.1);
-}
-
-.feedback--correct .feedback__actions {
-  background: rgba(234, 245, 237, 0.97);
-}
-
-.feedback--wrong .feedback__actions {
-  background: rgba(250, 236, 236, 0.97);
-}
-
-.feedback__actions .btn {
-  flex: 1;
-  min-height: 46px;
+.feedback__retry { color: var(--error-strong); }
+.feedback__actions { display: flex; gap: 10px; margin-top: 10px; }
+.feedback__actions .btn { flex: 1; min-height: 48px; padding-inline: 8px; }
+.feedback__actions .btn--outline {
+  background: var(--primary-container);
+  border: 0;
+  color: var(--on-primary-container);
 }
 
 .feedback__board {
-  margin-top: 12px;
-  border-radius: var(--radius-md);
-  border: 1px solid rgba(0, 0, 0, 0.06);
-  background: rgba(255, 255, 255, 0.58);
-  padding: 7px 6px 3px;
+  margin-top: 8px;
+  border-radius: 16px;
+  border: 1px solid var(--outline);
+  background: var(--surface);
+  padding: 4px 8px 0;
 }
 
 .feedback__board .fingerboard-svg {
@@ -1400,18 +1294,12 @@ ul, ol {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 13px 14px;
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--primary-outline);
-  background: linear-gradient(135deg, var(--primary-soft), var(--surface) 72%);
-  box-shadow: var(--shadow-1);
+  padding: 4px;
+  border: 0;
+  background: transparent;
   text-align: left;
-  transition: transform 0.17s ease, box-shadow 0.2s ease;
 }
-
-.focus-card:hover {
-  box-shadow: var(--shadow-2);
-}
+.focus-card:hover { background: var(--primary-soft); }
 
 .focus-card:active {
   transform: scale(0.988);
@@ -1449,7 +1337,7 @@ ul, ol {
 }
 
 .focus-card__desc {
-  font-size: 11.5px;
+  font-size: 13px;
   color: var(--text-muted);
   white-space: nowrap;
   overflow: hidden;
@@ -2105,14 +1993,6 @@ body.nav-hidden .snackbar {
     padding-right: 22px;
   }
 
-  .hero {
-    padding: 26px 24px 18px;
-  }
-
-  .hero__title {
-    font-size: 34px;
-  }
-
   .staff-card {
     padding-left: 14px;
     padding-right: 14px;
@@ -2131,48 +2011,6 @@ body.nav-hidden .snackbar {
 @media (min-width: 1024px) {
   :root {
     --app-width: 940px;
-  }
-
-  .hero {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-rows: auto auto auto auto auto;
-    align-items: center;
-    column-gap: 26px;
-    row-gap: 0;
-    padding: 28px 28px 22px;
-  }
-
-  .hero__eyebrow {
-    grid-area: 1 / 1 / 2 / 2;
-    align-self: end;
-  }
-
-  .hero__title {
-    grid-area: 2 / 1 / 3 / 2;
-    font-size: 34px;
-  }
-
-  .hero__desc {
-    grid-area: 3 / 1 / 4 / 2;
-    align-self: start;
-    max-width: none;
-  }
-
-  .hero__visual {
-    grid-area: 1 / 2 / 4 / 3;
-    align-self: center;
-    margin: 0;
-  }
-
-  .hero__stats {
-    grid-area: 4 / 1 / 5 / 3;
-    margin-top: 20px;
-  }
-
-  .hero__install {
-    grid-area: 5 / 1 / 6 / 3;
-    margin-top: 12px;
   }
 
   .level-list {
@@ -2203,11 +2041,6 @@ body.nav-hidden .snackbar {
   .view {
     padding-left: 12px;
     padding-right: 12px;
-  }
-
-  .hero {
-    padding-left: 16px;
-    padding-right: 16px;
   }
 
   .answer-grid {
@@ -2245,10 +2078,6 @@ body.nav-hidden .snackbar {
 @media (orientation: landscape) and (max-height: 520px) {
   .app-bar__inner {
     min-height: 52px;
-  }
-
-  .hero__visual {
-    display: none;
   }
 
   .staff-card__staff {
@@ -2322,7 +2151,6 @@ body.nav-hidden .snackbar.is-visible {
 #guide h2, #guide p { margin: 12px 0; }
 .goal-options, .syllables { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 12px; }
 .syllables b { padding: 12px; color: var(--primary); font-size: 21px; }
-#daily progress { display: block; width: 100%; accent-color: var(--primary); margin-top: 6px; }
 .nav-item { position: relative; }
 .badge { position: absolute; top: 0; left: 57%; background: var(--error); color: white; border-radius: 14px; padding: 2px 6px; }
 .retry-hint { text-align: center; color: var(--primary); }
@@ -2330,3 +2158,14 @@ body.nav-hidden .snackbar.is-visible {
 #feedback-board .fb-string-label, #feedback-board .fb-fret-label { font-size: 14px; }
 #feedback-board .fb-string { opacity: 1; }
 #feedback-board .fb-string.is-muted { opacity: .25; }
+
+/* 短屏仅压缩外围留白，保留谱面宽度和指板的触控几何。 */
+@media (max-height: 700px) {
+  .quiz-screen { gap: 5px; }
+  .quiz-screen .fingerboard-card { padding-block: 3px; }
+  .quiz-screen .fb-legend { display: none; }
+  .quiz-screen .feedback__board .fb-caption { padding-block: 0; }
+  .quiz-screen .fingerboard-card .fb-caption { padding-bottom: 0; }
+  .quiz-screen .feedback__board { margin-top: 4px; }
+  .quiz-screen .feedback__actions { margin-top: 5px; }
+}
