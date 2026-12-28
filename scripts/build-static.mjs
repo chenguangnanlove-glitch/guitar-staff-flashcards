@@ -21,7 +21,7 @@ const DIST = join(ROOT, 'dist');
 // favicon.ico 放根目录：浏览器默认会请求 /favicon.ico。
 const STATIC_FILES = ['index.html', 'manifest.webmanifest', 'sw.js', 'favicon.ico'];
 // social/ 放分享卡片图（og:image），只给爬虫用，不进 Service Worker 预缓存。
-const STATIC_DIRS = ['css', 'vendor', 'icons', 'social'];
+const STATIC_DIRS = ['css', 'vendor', 'icons', 'social', 'listen', 'pitch'];
 
 // Cloudflare Pages 与 Netlify 的 _headers 语法一致：路径行 + 缩进的 Header: value。
 // `/` 必须单独写一条：根路径请求不会命中 `/index.html` 规则。
@@ -42,6 +42,12 @@ const HEADERS = `# 由 scripts/build-static.mjs 生成，请勿手改。
 
 # 脚本与样式没有文件名哈希，必须每次校验，否则发版后可能新旧混用。
 /js/*
+  Cache-Control: no-cache
+
+/listen/*
+  Cache-Control: no-cache
+
+/pitch/*
   Cache-Control: no-cache
 
 /css/*
@@ -161,4 +167,3 @@ console.log('发布目录：dist/（入口 dist/index.html）');
 
 // Isolated mic preview: exclude from the learning PWA and its cache version.
 await copyDir('mic');
-await copyDir('pitch');

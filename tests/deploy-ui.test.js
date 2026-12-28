@@ -71,10 +71,11 @@ const sleep = (ms = 20) => new Promise((resolveSleep) => setTimeout(resolveSleep
 await import('../js/app.js');
 await sleep(150);
 
-test('生产域名：首页副标题用「唱名」，不再承诺听音', () => {
+test('生产域名：首页副标题用「唱名」，听音仅作为独立试用入口', () => {
   const subtitle = document.querySelector('.app-bar__subtitle').textContent;
   assert.equal(subtitle, '读谱 · 唱名 · 找位置');
-  assert.ok(!document.querySelector('#view').textContent.includes('听音'));
+  assert.equal(document.querySelector('#view a[href="./listen/"]').textContent,'听音练习（试用）');
+  assert.ok(!document.querySelector('.hero').textContent.includes('听音'));
 });
 
 test('生产域名：无记录时主按钮是「开始」', () => {

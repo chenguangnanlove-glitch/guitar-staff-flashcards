@@ -1,0 +1,125 @@
+import {deck,device,record,report} from '../../listen/session.js';
+import {defaults} from '../../pitch/listener.js';
+import { chromium } from 'playwright-core';
+import assert from 'node:assert/strict';
+const url=process.env.TRIAL_URL || 'http://127.0.0.1:8179/';
+const b=await chromium.launch({executablePath:process.env.CHROME_PATH});
+try {
+  const ctx=await b.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+  const p=await ctx.newPage();
+  const errors=[];
+  p.on('pageerror',e=>{console.error(e);errors.push(e.message)});
+  p.on('request',req=>assert.equal(new URL(req.url()).origin,new URL(url).origin));
+  p.setDefaultTimeout(15000);
+  await p.addInitScript(()=>{
+    Math.random=()=>0;
+    Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.copied=text}},configurable:true});
+    window.calls=0;
+    navigator.mediaDevices.getUserMedia=async()=>{
+      window.calls++;
+      if(window.errorName) throw new DOMException('test',window.errorName);
+      const c=window.fake=new AudioContext();
+      const destination=c.createMediaStreamDestination();
+      window.play=(hz,amp=.08,duration=1.4)=>{
+        const o=c.createOscillator(),g=c.createGain();
+        o.frequency.value=hz;
+        g.gain.setValueAtTime(amp,c.currentTime);
+        g.gain.exponentialRampToValueAtTime(amp*.2,c.currentTime+duration);
+        o.connect(g).connect(destination);
+        o.start();o.stop(c.currentTime+duration);
+      };
+      window.stream=destination.stream;
+      if(window.delay)await new Promise(r=>window.grant=r);
+      return destination.stream;
+    };
+  });
+  for(let i=0;i<100;i++){
+    const qs=deck();
+    assert.equal(qs.length,10);
+    assert.deepEqual([...new Set(qs.map(q=>q.note.actualMidi))].sort(),[55,57,59,60,62,64,65,67]);
+    qs.forEach(({note:n},k)=>{
+      assert.ok(n.writtenMidi===n.actualMidi+12&&n.string<=3&&n.fret<=3);
+      if(k)assert.notEqual(qs[k-1].note.actualMidi,n.actualMidi);
+    });
+  }
+  assert.match(device('iPhone OS 17_1 MicroMessenger/8.0',5),/iOS 17.1 · 微信/);
+  assert.match(device('Android 12 Chrome/110',5),/Android 12 · Chrome/);
+  const example=deck();
+  record(example[0],{timeout:true,reason:'超时',db:-80,floor:-90,clarity:0},defaults,48000);
+  assert.match(report(example,'test',[48000]).summary,/超时 1 次/);
+  const click=s=>p.locator(s).click();
+  const state=async t=>p.waitForFunction(text=>document.querySelector('#state').textContent.includes(text),t);
+  const off=()=>p.evaluate(()=>stream.getTracks().every(t=>t.readyState==='ended'));
+  const store=()=>p.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+  assert.equal((await p.goto(url,{timeout:70000})).status(),200);
+  await click('#skip');
+  await p.evaluate(()=>navigator.serviceWorker.ready);
+  const entry='a[href="./listen/"]';
+  for(const width of [310,320,360,390,412]){
+    await p.setViewportSize({width,height:width<390?640:844});
+    await p.waitForTimeout(150);
+    assert.ok(await p.evaluate(s=>document.querySelector(s).getBoundingClientRect().bottom<=document.querySelector('#bottom-nav').getBoundingClientRect().top+1,entry),'entry '+width);
+  }
+  const before=await store();
+  await click(entry);
+  await p.waitForSelector('#intro');
+  await p.waitForFunction(()=>!document.querySelector('#toggle').disabled);
+  assert.equal(await p.evaluate(()=>calls),0);
+  await p.evaluate(()=>window.errorName='NotAllowedError');
+  await click('#toggle');await state('拒绝');
+  assert.match(await p.textContent('#notice'),/微信/);
+  await p.evaluate(()=>window.errorName='');
+  await click('#toggle');await state('等待新拨弦');
+  await p.evaluate(()=>{Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'));});
+  assert.ok(await off());
+  await p.evaluate(()=>{delete document.hidden;document.dispatchEvent(new Event('visibilitychange'));});
+  assert.equal(await p.evaluate(()=>calls),2);
+  await click('#toggle');await state('等待新拨弦');
+  for(const width of [310,320,360,390,412]){
+    await p.setViewportSize({width,height:width<390?640:844});
+    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth && document.querySelector('#skip').getBoundingClientRect().bottom<=innerHeight));
+  }
+  Math.random=()=>0;
+  const notes=deck().map(q=>q.note.actualMidi);
+  const play=async midi=>{
+    await p.waitForFunction(()=>document.querySelector('#state').textContent==='等待新拨弦');
+    await p.waitForTimeout(140);
+    await p.evaluate(m=>play(440*2**((m-69)/12),.02,1.15),midi);
+  };
+  for(let i=0;i<10;i++){
+    await p.waitForFunction(i=>document.querySelector('#counter').textContent==='第 '+(i+1)+' / 10 题',i);
+    assert.equal(await p.getAttribute('#staff svg','aria-label'),'五线谱上的一个音符');
+    assert.equal(await p.textContent('#verdict'),'');
+    if(i===1){
+      await play(notes[i]+12);
+      await p.waitForSelector('#verdict.wrong');
+      assert.match(await p.textContent('#verdict'),/目标.*建议/);
+    }
+    if(i===2){
+      await click('#skip');
+      continue;
+    }
+    await play(notes[i]);
+    await p.waitForSelector('#verdict.right',{timeout:3500}).catch(async err=>{console.log(await p.innerText('body'));throw err;});
+  }
+  await p.waitForSelector('#results');
+  assert.ok(await off());
+  assert.match(await p.textContent('#summary'),/首次有效答对 8 题 · 提示后答对 1 题\n跳过 1 题/);
+  const output=await p.inputValue('#report');
+  assert.match(output,/分析采样率 \d+ Hz/);
+  assert.match(output,/偏差超限.*音分/);
+  assert.match(output,/首次有效 无检测/);
+  assert.equal(output.match(/\d+\. 目标 /g).length,10);
+  await click('#copy');assert.equal(await p.evaluate(()=>copied),output);
+  await p.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:null}));
+  await click('#copy');
+  assert.ok(await p.evaluate(()=>document.querySelector('#report').selectionEnd===document.querySelector('#report').value.length));
+  assert.equal(await store(),before);
+  await ctx.setOffline(true);
+  await p.reload();await click('#toggle');await state('等待新拨弦');
+  await p.waitForFunction(()=>document.querySelector('#verdict').textContent.includes('超时'),null,{timeout:22000});
+  await click('#toggle');assert.ok(await off());
+  await click('header a');await p.waitForSelector(entry);
+  assert.deepEqual(errors,[]);
+  console.log('PASS',url,'10 cards, octave retry, skip, report, copy/fallback, mic, storage, offline, mobile');
+}finally{await b.close();}

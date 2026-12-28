@@ -3,6 +3,14 @@ const CACHE_NAME = 'guitar-staff-flashcards-v1.3.0-final-1';
 const APP_SHELL = [
   './',
   './index.html',
+  './listen/',
+  './listen/page.js',
+  './listen/session.js',
+  './pitch/listener.js',
+  './pitch/vendor/pitchy-4.1.0.js',
+  './pitch/vendor/fft-4.0.4.js',
+  './pitch/vendor/FFT-LICENSE.txt',
+  './pitch/vendor/Pitchy-LICENSE.txt',
   './manifest.webmanifest',
   './css/styles.css',
   './js/app.js',
@@ -120,6 +128,10 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
 
   if (request.mode === 'navigate') {
+    if (/\/listen\/(index\.html)?$/.test(url.pathname)) {
+      event.respondWith(caches.match('./listen/').then(hit=>hit ? unwrapRedirect(hit) : fetch(request)));
+      return;
+    }
     event.respondWith(navigationResponse(request));
     return;
   }
