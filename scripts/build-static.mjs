@@ -161,3 +161,4 @@ console.log('发布目录：dist/（入口 dist/index.html）');
 
 // Isolated mic preview: exclude from the learning PWA and its cache version.
 await copyDir('mic');
+await copyDir('pitch');
