@@ -158,3 +158,6 @@ const bytes = await totalBytes(DIST);
 console.log(`dist/ 已生成：${files} 个文件，${(bytes / 1024 / 1024).toFixed(2)} MB`);
 console.log(`Service Worker 缓存版本：guitar-staff-flashcards-${buildId}`);
 console.log('发布目录：dist/（入口 dist/index.html）');
+
+// Isolated mic preview: exclude from the learning PWA and its cache version.
+await copyDir('mic');
