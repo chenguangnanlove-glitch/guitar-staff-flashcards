@@ -8,7 +8,17 @@ applyTheme(loadSettings().primaryColor);
 const byId=id=>document.getElementById(id);
 const diagnostics=byId('diagnostics'), verdict=byId('verdict');
 const skip=byId('skip'), snapshot=byId('snapshot');
-const questions=deck(), rates=new Set();
+const rates=new Set();
+let questions, range='mixed', rangeName='全六弦';
+for(const option of document.querySelectorAll('[data-range]')){
+  option.onclick=()=>{
+    if(active?.testing)stop();
+    range=option.dataset.range;
+    rangeName=option.textContent;
+    byId('rangeLabel').textContent=({upper:'1–3 弦',lower:'4–6 弦',mixed:'全六弦'})[range]+' · 0–3 品';
+    for(const button of option.parentElement.children)button.setAttribute('aria-pressed',button===option);
+  };
+}
 let index=0, timer=null, lastTick=null, armed=false;
 const current=()=>questions[index];
 
@@ -17,11 +27,12 @@ function draw(){
   const label=document.createElement('span');
   label.textContent='第 '+(index+1)+' / 10 题';
   byId('counter').replaceChildren(label);
-  document.querySelector('progress').value=index;
-  renderStaff(byId('staff'),q.note.pitch,{width:320,height:152,staveY:16});
+  document.querySelectorAll('.progress span').forEach((segment,k)=>{
+    segment.className=k<index?'done':k===index?'now':'';
+  });
+  renderStaff(byId('staff'),q.note.pitch,{width:264,height:145,staveY:23});
   snapshot.textContent='';
-  verdict.textContent='';
-  verdict.className='';
+  feedback();
   diagnostics.textContent='';
   armed=false;
   skip.disabled=false;
@@ -36,9 +47,14 @@ function advance(){
     stop();
     for(const id of ['controls','play'])byId(id).hidden=true;
     document.querySelector('details').hidden=true;
-    const data=report(questions,device(navigator.userAgent,navigator.maxTouchPoints),rates);
+    const data=report(questions,device(navigator.userAgent,navigator.maxTouchPoints),rates,rangeName);
     byId('results').hidden=false;
     byId('summary').textContent=data.summary;
+    const {first,retry,skip:skipped,miss,timeout}=data.counts;
+    byId('stats').innerHTML=[['首次正确',first],['重试后正确',retry],['跳过',skipped]]
+      .map(([label,count])=>'<div><b>'+count+'</b><p>'+label+'</p></div>').join('');
+    byId('ungraded').textContent=(miss+timeout)+' 次';
+    byId('counts').textContent='未稳定识别 '+miss+' 次 · 超时 '+timeout+' 次';
     byId('report').value=data.text;
     window.scrollTo(0,0);
     return;
@@ -60,6 +76,7 @@ byId('copy').onclick=async()=>{
     await navigator.clipboard.writeText(field.value);
     byId('copied').textContent='已复制，可以粘贴到微信';
   }catch{
+    byId('records').open=true;
     field.focus();
     field.select();
     field.setSelectionRange(0,field.value.length);
@@ -72,8 +89,20 @@ const toggle = document.getElementById('toggle');
 const bar = document.getElementById('bar');
 const meter = document.getElementById('meter');
 let active = null;
+const debug=byId('debug'), probe=byId('probe'), buttonLabel=toggle.querySelector('span');
+function mic(on){
+  byId('mic').classList.toggle('grey',!on);
+  byId('mic').querySelector('span').textContent=on?'麦克风已开':'麦克风已关';
+}
+function feedback(text='',kind=''){
+  verdict.textContent=text;
+  verdict.className=kind;
+  byId('feedback').className='feedback '+({wrong:'red',pitch:'gold',missed:'grey'}[kind]||'');
+}
+const help='微信请点右上角「…」，在系统浏览器打开。苹果用 Safari，安卓用 Chrome。';
 
 function show(name, text) {
+  byId('feedback').hidden=false;
   if (title.textContent !== name) title.textContent = name;
   if (hint.textContent !== text) hint.textContent = text;
 }
@@ -81,7 +110,7 @@ function level(value) {
   bar.style.width = value + '%';
   meter.setAttribute('aria-valuenow', value);
 }
-function stop(name = '麦克风已关闭', text = '需要继续测试时，请重新开启。') {
+function stop(name = '麦克风已关闭', text = '点击开麦继续练习。') {
   const session = active;
   if (!session) return;
   lastTick=null;
@@ -93,25 +122,40 @@ function stop(name = '麦克风已关闭', text = '需要继续测试时，请�
   if (session.ctx) session.ctx.close().catch(() => {});
   level(0);
   diagnostics.textContent='已关麦';
-  verdict.textContent='';
+  feedback();
+  mic(false);
   skip.hidden=true;
-  toggle.textContent = byId('intro').hidden?'开麦继续':'开麦开始';
+  probe.disabled=false;
+  probe.textContent='测试麦克风';
+  buttonLabel.textContent = byId('intro').hidden?'开麦继续':'开始练习';
   toggle.setAttribute('aria-pressed','false');
   if(timer!==null)advance();
   show(name, text);
-  if(/失败|权限|超时|未找到|中断/.test(name))byId('notice').textContent='微信请点右上角「…」，在系统浏览器打开。苹果用 Safari，安卓用 Chrome。';
+  if(session.testing && name==='麦克风已关闭')byId('feedback').hidden=true;
+  if(/失败|权限|超时|未找到|中断|没有可用/.test(name)){
+    byId('notice').textContent=help;
+    byId('feedback').scrollIntoView({block:'nearest'});
+  }
 }
-async function start() {
+async function start(testing=false) {
+  byId('notice').textContent='';
+  snapshot.textContent='';
+  feedback();
   const Audio = window.AudioContext || window.webkitAudioContext;
   if (!window.isSecureContext || !Audio || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    byId('notice').textContent=help;
     show('当前环境不支持开麦','请用系统浏览器打开 HTTPS 链接。');
     return;
   }
   if (document.hidden) return;
-  const session = {};
+  const session = {testing};
   active = session;
-  toggle.textContent = '取消开启';
-  toggle.setAttribute('aria-pressed','true');
+  if(testing)probe.textContent='取消测试';
+  else{
+    probe.disabled=true;
+    buttonLabel.textContent='取消开启';
+    toggle.setAttribute('aria-pressed','true');
+  }
   show('等待麦克风权限','请在弹窗中选择「允许」。若没有弹窗，请检查浏览器权限。');
   session.timer = setTimeout(() => {
     if (active === session) stop('请求超时','请检查麦克风权限，或换浏览器重新开启。');
@@ -135,15 +179,24 @@ async function start() {
     track.onended = () => {
       if (active === session) stop('麦克风连接中断','请检查系统权限或设备连接，再重新开启。');
     };
-    toggle.textContent = '暂停关麦';
+    mic(true);
+    if(testing){
+      probe.textContent='结束测试';
+      monitor(session,track);
+      return;
+    }
+    debug.open=false;
+    byId('optional').hidden=true;
+    buttonLabel.textContent='暂停关麦';
     byId('intro').hidden=true;
     byId('play').hidden=false;
     skip.hidden=false;
-    byId('notice').textContent='未判分不代表弹错。换题时先止弦，等提示再拨。';
+    byId('tip').textContent='答对后停留 1.5 秒，自动进入下一题';
+    questions??=deck(range);
     rates.add(session.ctx.sampleRate);
     draw();
     window.scrollTo(0,0);
-    show('已授权，正在检查输入','请说句话或轻弹一下琴弦。');
+    show('正在测量环境声','请先安静 1 秒');
     monitor(session, track);
   } catch (error) {
     if (active !== session) return;
@@ -156,7 +209,15 @@ async function start() {
     }
   }
 }
-toggle.onclick = () => active ? stop() : start();
+// Test sessions never create a scored attempt. Starting a set always
+// opens a fresh analyser and calibrates it without the test's audio tail.
+probe.onclick=()=>active?.testing?stop():start(true);
+debug.ontoggle=()=>{if(!debug.open && active?.testing)stop();};
+toggle.onclick=()=>{
+  if(active?.testing)stop();
+  if(active)stop();
+  else start();
+};
 document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
 window.addEventListener('pagehide', () => stop());
 document.addEventListener('freeze', () => stop());
@@ -170,7 +231,7 @@ function configure() {
   byId('riseValue').textContent=options.rise+' dB';
   byId('clarityValue').textContent=options.clarity.toFixed(2);
   active?.listener?.reset();
-  if(timer===null)verdict.textContent='';
+  if(timer===null)feedback();
 }
 byId('rise').oninput=byId('clarity').oninput=configure;
 byId('reset').onclick=()=>{
@@ -182,7 +243,7 @@ configure();
 
 function monitor(session,track) {
   const ctx=session.ctx;
-  const listener=session.listener=new Listener(ctx.sampleRate);
+  const listener=session.listener=new Listener(ctx.sampleRate,range!=='upper');
   const analyser=ctx.createAnalyser();
   analyser.fftSize=listener.size;
   session.source=ctx.createMediaStreamSource(session.stream);
@@ -201,7 +262,7 @@ function monitor(session,track) {
     if (ctx.state!=='running'||track.muted) {
       lastTick=null;
       listener.reset();
-      verdict.textContent='';
+      feedback();
       diagnostics.textContent='等待音频输入';
       level(0);
       show('已授权，暂无有效输入','请关麦后重新开启，或换浏览器。');
@@ -209,14 +270,24 @@ function monitor(session,track) {
     }
     analyser.getFloatTimeDomainData(data);
     const f=listener.frame(data,now,options);
-    const q=current();
     level(Math.max(0,Math.min(100,Math.round((f.db+90)*100/84))));
-    diagnostics.textContent=(f.hz>=140?f.hz.toFixed(1)+' Hz':'— Hz')+' · 清晰度 '+f.clarity.toFixed(2)+' · '+ctx.sampleRate+' Hz\n音量 '+Math.round(f.db)+' dBFS · 底噪 '+Math.round(f.floor)+' dBFS';
+    diagnostics.textContent=(f.hz>=listener.minHz?f.hz.toFixed(1)+' Hz':'— Hz')+' · 清晰度 '+f.clarity.toFixed(2)+' · '+ctx.sampleRate+' Hz\n音量 '+Math.round(f.db)+' dBFS · 底噪 '+Math.round(f.floor)+' dBFS';
     if(f.db>-115)lastInput=now;
     const status=f.state.startsWith('余音')?'还有余音，请先止弦':f.state;
-    show(status,
-      now-lastInput>2000?'暂无输入，请检查麦克风':f.noisy?'靠近吉他，等背景声稳定':'只判实音和八度 · 允许 ±40 音分');
-    if(f.state.includes('测量底噪'))return;
+    if(session.testing){
+      show('麦克风测试',status+' · 不计入练习');
+      if(f.result)snapshot.textContent='测试听到 '+name(Math.round(69+12*Math.log2(f.result/440)))+' · '+f.result.toFixed(1)+' Hz';
+      else if(f.missed)snapshot.textContent='测试 · '+f.reason;
+      return;
+    }
+    if(f.state.includes('测量底噪')){
+      show('正在测量环境声','请先安静 1 秒');
+      return;
+    }
+    const q=current();
+    if(listener.attack!==null && verdict.textContent)feedback();
+    show(status,verdict.textContent?hint.textContent:now-lastInput>2000?'暂无输入，请检查麦克风':
+      f.noisy?'靠近吉他，等背景声稳定':'看清谱面，弹出这个音');
     // A ringing string across the card boundary is not a new attempt.
     if(listener.ready || listener.attack!==null)armed=true;
     if(f.missed && f.reason==='未分离出新拨弦' && !armed)return;
@@ -231,21 +302,27 @@ function monitor(session,track) {
     }
     const attempt=record(q,f,options,ctx.sampleRate);
     snapshot.textContent='最近一次 · '+attempt.description;
-    verdict.className='';
     if(!attempt.valid){
-      verdict.textContent='未判分 · '+f.reason;
+      feedback(f.timeout?'超时，可继续弹':f.noisy?'环境声较大，不计错':'这次没听清，不计错','missed');
+      show('准备好后再弹','没听清不扣分');
       return;
     }
     const note=q.note;
     const position=note.string+' 弦'+(note.fret?' '+note.fret+' 品':'空弦');
-    verdict.className=attempt.right?'right':'wrong';
+
     if(attempt.right){
-      verdict.textContent='✓ 弹对了 · '+name(note.actualMidi)+' · '+attempt.deviation;
+      feedback('✓ '+name(note.actualMidi),'right');
       show(index===9?'答对了 · 本组完成':'答对了 · 即将进入下一题',index===9?'即将显示本组结果':'请先止弦，等新谱面出现再弹');
       skip.disabled=true;
       timer=setTimeout(advance,1500);
     }else{
-      verdict.textContent='听到 '+attempt.detected+'（'+attempt.deviation+'） · 目标 '+name(note.actualMidi)+'，建议 '+position+'。请再试一次';
+      if(attempt.sameNote){
+        feedback(name(note.actualMidi)+' 音准偏'+(attempt.offset<0?'低':'高'),'pitch');
+        show('请先止弦','检查调音和按弦，再试一次');
+      }else{
+        feedback('听到 '+attempt.detected.split(' ')[0]+'，目标是 '+name(note.actualMidi),'wrong');
+        show('请先止弦','试试 '+position+'，再弹一次');
+      }
     }
   }
   session.frame=requestAnimationFrame(read);

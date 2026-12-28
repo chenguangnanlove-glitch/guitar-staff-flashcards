@@ -3148,7 +3148,7 @@ function renderHome() {
         ${expanded?primary:''}
       </section>
       ${focusCard}
-      ${location.protocol==="file:"?"":'<a class="btn btn--tonal btn--block" href="./listen/">听音练习（试用）</a>'}
+      ${location.protocol==="file:"?"":'<a class="btn btn--tonal btn--block" href="./listen/">看谱弹奏</a>'}
       ${!single?installButton:''}
       <section class="section" id="single-levels" ${single?'':'hidden'}>
 

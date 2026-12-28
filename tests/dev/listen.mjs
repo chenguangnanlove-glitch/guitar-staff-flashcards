@@ -34,7 +34,13 @@ try {
     };
   });
   for(let i=0;i<100;i++){
-    const qs=deck();
+    const mixed=deck();
+    assert.equal(new Set(mixed.map(q=>q.note.actualMidi)).size,10);
+    assert.equal(mixed.filter(q=>q.note.string<=3).length,5);
+    const lower=deck('lower');
+    assert.deepEqual([...new Set(lower.map(q=>q.note.actualMidi))].sort(),[40,41,43,45,47,48,50,52,53]);
+    assert.ok(lower.every((q,k)=>!k||lower[k-1].note.actualMidi!==q.note.actualMidi));
+    const qs=deck('upper');
     assert.equal(qs.length,10);
     assert.deepEqual([...new Set(qs.map(q=>q.note.actualMidi))].sort(),[55,57,59,60,62,64,65,67]);
     qs.forEach(({note:n},k)=>{
@@ -65,20 +71,39 @@ try {
   await p.waitForSelector('#intro');
   await p.waitForFunction(()=>!document.querySelector('#toggle').disabled);
   assert.equal(await p.evaluate(()=>calls),0);
+  const shot=async label=>{
+    if(process.env.SHOTS){
+      await p.evaluate(()=>scrollTo(0,0));
+      await p.screenshot({path:process.env.SHOTS+'/Score-'+label+'.jpg',quality:90});
+    }
+  };
+  for(const width of [310,320,360,390,412]){
+    await p.setViewportSize({width,height:width<390?640:844});
+    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth && document.querySelector('#toggle').getBoundingClientRect().bottom<=innerHeight),'start '+width);
+    if(width===390)await shot('Entry');
+  }
   await p.evaluate(()=>window.errorName='NotAllowedError');
   await click('#toggle');await state('拒绝');
   assert.match(await p.textContent('#notice'),/微信/);
   await p.evaluate(()=>window.errorName='');
+  await click('#debug summary');await click('#probe');await state('麦克风测试');
+  await p.waitForTimeout(1200);await p.evaluate(()=>play(440));
+  await p.waitForFunction(()=>document.querySelector('#snapshot').textContent.includes('A4'));
+  assert.equal(await p.textContent('#counter'),'');
+  assert.equal(await p.inputValue('#report'),'');
+  await p.evaluate(()=>window.probeStream=stream);
   await click('#toggle');await state('等待新拨弦');
   await p.evaluate(()=>{Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'));});
   assert.ok(await off());
   await p.evaluate(()=>{delete document.hidden;document.dispatchEvent(new Event('visibilitychange'));});
-  assert.equal(await p.evaluate(()=>calls),2);
+  assert.equal(await p.evaluate(()=>calls),3);
   await click('#toggle');await state('等待新拨弦');
   for(const width of [310,320,360,390,412]){
     await p.setViewportSize({width,height:width<390?640:844});
     assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth && document.querySelector('#skip').getBoundingClientRect().bottom<=innerHeight));
   }
+  assert.ok(await p.evaluate(()=>probeStream.getTracks()[0].readyState==='ended'));
+  await p.setViewportSize({width:390,height:844});
   Math.random=()=>0;
   const notes=deck().map(q=>q.note.actualMidi);
   const play=async midi=>{
@@ -105,12 +130,23 @@ try {
       assert.equal(await p.evaluate(()=>getComputedStyle(document.querySelector('#counter span')).animationName),'none');
       await play(notes[i]+12);
       await p.waitForSelector('#verdict.wrong');
-      assert.match(await p.textContent('#verdict'),/目标.*建议/);
+      assert.match(await p.textContent('#verdict'),/目标/);
+      await p.waitForTimeout(200);
+      assert.match(await p.textContent('#hint'),/试试/);
+      await shot('Wrong');
+      await play(notes[i]-.46);
+      await p.waitForSelector('#verdict.pitch');
+      assert.match(await p.textContent('#verdict'),/偏低/);
+      await shot('Flat');
+      await play(notes[i]+.46);
+      await p.waitForFunction(()=>document.querySelector('#verdict').textContent.includes('偏高'));
     }
     if(i===2){
       await click('#skip');
       continue;
     }
+    if(i===3){await state('等待新拨弦');await shot('Play');}
+    if(i===6){await state('等待新拨弦');await shot('Bass');}
     await play(notes[i]);
     await p.waitForSelector('#verdict.right',{timeout:3500}).catch(async err=>{console.log(await p.innerText('body'));throw err;});
     assert.equal(await p.textContent('#state'),i===9?'答对了 · 本组完成':'答对了 · 即将进入下一题');
@@ -123,6 +159,7 @@ try {
       assert.equal(await p.textContent('#counter'),'第 1 / 10 题');
       assert.ok(await p.isVisible('#verdict.right'));
     }
+    if(i===3)await shot('Right');
     if(i===4){
       await p.evaluate(()=>{Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'));});
       assert.ok(await off());
@@ -140,7 +177,9 @@ try {
   assert.ok(holds.every((ms,i)=>i===3 || ms>=1490));
   assert.ok(await off());
   assert.match(await p.textContent('#summary'),/首次有效答对 8 题 · 提示后答对 1 题\n跳过 1 题/);
+  await shot('Result');
   const output=await p.inputValue('#report');
+  assert.ok(output.includes('看谱弹奏')&&!output.includes('试用')&&!output.includes('A4 '));
   assert.match(output,/分析采样率 \d+ Hz/);
   assert.match(output,/偏差超限.*音分/);
   assert.match(output,/首次有效 无检测/);
@@ -153,7 +192,7 @@ try {
   assert.ok(await p.evaluate(()=>document.querySelector('#report').selectionEnd===document.querySelector('#report').value.length));
   assert.equal(await store(),before);
   await ctx.setOffline(true);
-  await p.reload();await click('#toggle');await state('等待新拨弦');
+  await p.reload();await click('[data-range=lower]');await click('#toggle');await state('等待新拨弦');
   await p.waitForFunction(()=>document.querySelector('#verdict').textContent.includes('超时'),null,{timeout:22000});
   await click('#toggle');assert.ok(await off());
   await click('header a');await p.waitForSelector(entry);

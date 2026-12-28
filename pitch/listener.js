@@ -65,12 +65,13 @@ function series(data,rate,hz) {
 }
 
 export class Listener {
-  constructor(rate) {
+  constructor(rate, includeBass=false) {
+    this.minHz=includeBass?76:140;
     this.rate = rate;
     this.size = rate>60000 ? 8192 : 4096;
     this.filtered=new Float32Array(this.size);
-    this.start=Math.round(.016*rate);
-    this.filters=[.509796,.601345,.899976,2.562915].map(q=>section(rate,148,q,true))
+    this.start=Math.round((includeBass ? .023 : .016)*rate);
+    this.filters=[.509796,.601345,.899976,2.562915].map(q=>section(rate,includeBass?78:148,q,true))
       .concat([.541196,1.306563].map(q=>section(rate,Math.min(1550,rate*.4),q,false)));
     this.detector = PitchDetector.forFloat32Array(this.size-this.start);
     this.detector.clarityThreshold = 0.95;
@@ -114,7 +115,7 @@ export class Listener {
       out.clarity=clarity||0;
       out.hz=hz||0;
     }
-    const periodic=out.hz>=140 && out.clarity>=.5;
+    const periodic=out.hz>=this.minHz && out.clarity>=.5;
     const ambient=!periodic && Math.abs(rise)<3;
     // A noise step can open a window before the actual pluck.
     if(this.attack!==null && now-this.attack>=110 && rise>=options.rise &&
@@ -185,13 +186,13 @@ export class Listener {
       this.best={...out};
       this.reason='清晰度不足';
     }
-    if(out.clarity<options.clarity || out.hz<140)return out;
+    if(out.clarity<options.clarity || out.hz<this.minHz)return out;
     if(out.snr<2){
       this.reason='拨弦与背景太接近';
       return out;
     }
     const hz=fundamental(window,this.rate,out.hz,this.baseline);
-    if(hz<140){
+    if(hz<this.minHz){
       this.reason='基音与泛音难区分';
       return out;
     }
