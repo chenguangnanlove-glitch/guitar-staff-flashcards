@@ -5,7 +5,9 @@ import {deck,device,name,record,report,pool,targetName,finishSet,routes} from '.
 import {applyTheme} from '../js/theme.js';
 import {loadSettings,loadPlaying,savePlaying} from '../js/storage.js';
 
-applyTheme(loadSettings().primaryColor);
+const settings=loadSettings();
+applyTheme(settings.primaryColor);
+if(settings.primaryColor!=='#417661')document.body.classList.add('custom');
 const byId=id=>document.getElementById(id);
 const diagnostics=byId('diagnostics'), verdict=byId('verdict');
 const skip=byId('skip'), snapshot=byId('snapshot');
@@ -85,7 +87,7 @@ byId('review').onclick=()=>{
 };
 for(const h of [...progress.history].reverse()){
   const row=document.createElement('p');
-  row.textContent=new Date(h.at).toLocaleDateString()+' · '+h.label+' · 首次正确 '+h.first+'，重试 '+h.retry+'，跳过 '+h.skip;
+  row.textContent=new Date(h.at).toLocaleDateString()+' · '+h.label+' · 首次正确 '+h.first+'，提示或重试 '+h.retry+'，跳过 '+h.skip;
   byId('log').append(row);
 }
 if(!progress.history.length)byId('log').textContent='完成一组后，这里会显示最近 30 组记录。';
@@ -110,61 +112,100 @@ function saveCompleted(){
   return true;
 }
 
-// Each slot is its own measure so an accidental cannot carry into another prompt.
+// No barlines. Spell each alteration and cancel a preceding one on the same staff step.
 function staffWindow(){
   const vf=globalThis.VexFlow;
   const host=document.createElement('div');
   const renderer=new vf.Renderer(host,vf.Renderer.Backends.SVG);
-  renderer.resize(282,152);
+  renderer.resize(204,134);
   const ctx=renderer.getContext(),svg=ctx.svg;
-  svg.setAttribute('viewBox','0 0 282 152');
+  svg.setAttribute('viewBox','0 0 204 134');
   svg.setAttribute('role','img');
   svg.setAttribute('aria-label','五线谱上的一个音符');
   svg.style.width='100%';
   svg.style.height='auto';
-  ctx.setFillStyle(getComputedStyle(document.documentElement).getPropertyValue('--primary-container').trim());
-  ctx.fillRect(126,9,70,134);
-  ctx.setFillStyle('#202d27');
-  const stave=new vf.Stave(4,26,274).addClef('treble');
+  const stave=new vf.Stave(1,0,202).addClef('treble');
+  stave.setBegBarType(vf.Barline.type.NONE);
+  stave.setEndBarType(vf.Barline.type.NONE);
+  ctx.setFillStyle('#282922');
+  ctx.setStrokeStyle('#47473f');
   stave.setContext(ctx).draw();
-  for(const x of [123,199])ctx.fillRect(x,stave.getYForLine(0),1,40);
   for(const i of [-1,0,1]){
-    const pitch=questions[index+i]?.note.pitch;
-    if(!pitch)continue;
-    const note=new vf.StaveNote({keys:[pitch.vexKey],duration:'w',clef:'treble'});
-    if(pitch.accidental)note.addModifier(new vf.Accidental(pitch.accidental),0);
+    const k=index+i,q=questions[k];
+    if(!q)continue;
+    const pitch=q.note.pitch;
+    const note=new vf.StaveNote({keys:[pitch.vexKey],duration:'q',clef:'treble',autoStem:true});
+    if(q.sign===undefined){
+      const previous=questions.slice(0,k).reverse().find(x=>x.note.pitch.diatonicStep===pitch.diatonicStep);
+      q.sign=pitch.accidental||(previous?.note.pitch.accidental?'n':'');
+    }
+    if(q.sign)note.addModifier(new vf.Accidental(q.sign),0);
     const g=ctx.openGroup('flow');
     g.classList.add('flow');
-    g.setAttribute('opacity',i<0 ? .35 : i===1 ? .72 : 1);
-    stave.setNoteStartX(145+76*i-(pitch.accidental?10:0));
+    g.setAttribute('opacity',i<0 ? .32 : i===1 ? .79 : 1);
+    const color=i?'#252621':'#995900';
+    note.setStyle({fillStyle:color,strokeStyle:color});
+    stave.setNoteStartX(93+49*i-(q.sign?15:0));
     vf.Formatter.FormatAndDraw(ctx,stave,[note]);
     ctx.closeGroup();
   }
   byId('staff').replaceChildren(svg);
 }
-function suggest(){
-  const q=current(), note=q.note;
-  q.hinted=true;
-  const board=byId('board');
-  board.hidden=false;
-  board.querySelector('b').textContent='建议 · '+note.string+' 弦'+(note.fret?' '+note.fret+' 品':'空弦');
-  renderFingerboard(board.querySelector('div'),{disabled:true,targetPositions:[note],orientation:loadSettings().boardOrientation});
+
+const board=byId('board');
+let labelMode=settings.referenceLabel;
+function renderReference(answer=false){
+  const box=byId('wood'),orientation=settings.boardOrientation;
+  byId('labels').hidden=byId('reveal').hidden=answer;
+  if(answer){
+    const q=current(), note=q.note;
+    q.hinted=true;
+    byId('boardTitle').textContent='本题提示';
+    byId('boardText').textContent='建议 · '+note.string+' 弦'+(note.fret?' '+note.fret+' 品':'空弦')+'，只判断音高';
+    renderFingerboard(box,{disabled:true,targetPositions:[note],orientation});
+    return;
+  }
+  byId('boardTitle').textContent='指板参考';
+  byId('boardText').textContent='当前练习范围 · 查看不计提示';
+  const field=labelMode==='name'?'name':'solfege';
+  const reference=pool(selection).map(n=>({...n,label:n.pitch[field]}));
+  for(const b of byId('labels').children)b.setAttribute('aria-pressed',b.value===labelMode);
+  renderFingerboard(box,{disabled:true,reference,orientation,
+    ariaLabel:reference.map(n=>n.string+'弦'+n.fret+'品 '+n.label).join('，')});
+  // Mixed practice includes both spellings. Always show both, independent of the prompt.
+  byId('aliases').textContent='';
+  if(selection.mode==='all'||selection.review){
+    const flats=pool({...selection,mode:'flat'}).filter(n=>!n.pitch.isNatural);
+    const pairs=flats.map(n=>reference.find(r=>r.key===n.key).label+'='+n.pitch[field]);
+    byId('aliases').textContent=[...new Set(pairs)].join('　');
+  }
 }
+for(const b of byId('labels').children)b.onclick=()=>{labelMode=b.value;renderReference();};
 byId('suggest').onclick=()=>{
-  if(timer!==null)return;
-  if(byId('board').hidden){
-    suggest();
-    byId('board').scrollIntoView({block:'nearest'});
-  }else byId('board').hidden=true;
+  if(timer!==null||finished||active&&!active.listener)return;
+  renderReference();
+  lastTick=null;
+  byId('boardStatus').textContent=active?.listener?'麦克风开启 · 判分暂停':'麦克风已关';
+  board.showModal();
 };
+byId('reveal').onclick=()=>{byId('aliases').textContent='';renderReference(true);};
+function closeBoard(){
+  if(!board.open)return;
+  lastTick=null;
+  armed=false;
+  active?.listener?.reset();
+  board.close();
+  byId('wood').replaceChildren();
+}
+byId('closeBoard').onclick=closeBoard;
+board.oncancel=e=>{e.preventDefault();closeBoard();};
 
 function draw(){
   const label=document.createElement('span');
   label.textContent='第 '+(prior.total+index+1)+' 题';
   byId('rangeLabel').textContent='答对 '+correct;
-  byId('board').hidden=true;
+  closeBoard();
   if(window.scrollY>0&&!debug.open)window.scrollTo(0,0);
-  byId('board').replaceChildren(document.createElement('b'),document.createElement('div'));
   byId('suggest').disabled=false;
   byId('counter').replaceChildren(label);
   document.querySelectorAll('.progress span').forEach((segment,k)=>{
@@ -209,6 +250,7 @@ function finish(){
     if(!index){location.replace('./');return;}
     const saved=saveCompleted();
     finished=true;
+    document.body.classList.remove('paper');
     questions.length=index;
     for(const id of ['controls','play'])byId(id).hidden=true;
     debug.hidden=true;
@@ -216,11 +258,11 @@ function finish(){
     byId('results').hidden=false;
     byId('summary').textContent=data.summary;
     const {first,retry,skip:skipped,miss,timeout}=data.counts;
-    byId('stats').innerHTML=[['首次正确',first],['重试后正确',retry],['跳过',skipped]]
+    byId('stats').innerHTML=[['首次正确',first],['提示或重试',retry],['跳过',skipped]]
       .map(([label,count])=>'<div><b>'+count+'</b><p>'+label+'</p></div>').join('');
     document.querySelector('#results h1').textContent='完成 '+(prior.total+index)+' 题 · 答对 '+correct;
     const revisit=[...mistakes];
-    byId('recap').textContent=(revisit.length?'值得再练 · '+revisit.join('、'):'本组全部首次答对')+(saved?'':' · 本机保存失败');
+    byId('recap').textContent=(revisit.length?'值得再练 · '+revisit.join('、'):retry?'提示后完成，继续加油':'本组全部首次答对')+(saved?'':' · 本机保存失败');
     byId('retryRow').hidden=!saved||!loadPlaying().review.length;
     byId('ungraded').textContent='未判分 '+(miss+timeout)+' 次 · 不扣分';
     byId('counts').textContent='未稳定识别 '+miss+' 次 · 超时 '+timeout+' 次';
@@ -264,7 +306,7 @@ let active = null;
 const debug=byId('debug'), probe=byId('probe'), buttonLabel=toggle.querySelector('span');
 function mic(on){
   byId('mic').classList.toggle('grey',!on);
-  byId('mic').querySelector('span').textContent=on?'麦克风已开':'麦克风已关';
+  byId('mic').querySelector('span').textContent=document.body.classList.contains('paper')?(on?'聆听中':'已暂停'):on?'麦克风已开':'麦克风已关';
 }
 function feedback(text='',kind=''){
   verdict.textContent=text;
@@ -275,6 +317,7 @@ const help='微信请点右上角「…」，在系统浏览器打开。苹果�
 
 function show(name, text) {
   byId('feedback').hidden=false;
+  byId('feedback').classList.toggle('listening',name==='等待新拨弦'&&!verdict.textContent&&text==='请弹高亮的音');
   if (title.textContent !== name) title.textContent = name;
   if (hint.textContent !== text) hint.textContent = text;
 }
@@ -284,6 +327,7 @@ function level(value) {
 }
 function stop(name = '麦克风已关闭', text = '点击开麦继续练习。') {
   const session = active;
+  closeBoard();
   if (!session) return;
   lastTick=null;
   active = null;
@@ -359,7 +403,9 @@ async function start(testing=false) {
     }
     debug.open=false;
     byId('optional').hidden=true;
-    buttonLabel.textContent='暂停关麦';
+    buttonLabel.textContent='暂停';
+    document.body.classList.add('paper');
+    mic(true);
     byId('intro').hidden=true;
     byId('play').hidden=false;
     skip.hidden=false;
@@ -443,7 +489,7 @@ function monitor(session,track) {
     if (document.hidden) return stop();
     session.frame=requestAnimationFrame(read);
     if (now-previous<18) return;
-    if(timer!==null)return;
+    if(timer!==null||board.open)return;
     if (now-previous>160) listener.reset();
     previous=now;
     if (ctx.state!=='running'||track.muted) {
@@ -474,7 +520,7 @@ function monitor(session,track) {
     const q=current();
     if(listener.attack!==null && verdict.textContent)feedback();
     show(status,verdict.textContent?hint.textContent:now-lastInput>2000?'暂无输入，请检查麦克风':
-      f.noisy?'靠近吉他，等背景声稳定':'看清谱面，弹出这个音');
+      f.noisy?'靠近吉他，等背景声稳定':'请弹高亮的音');
     // A ringing string across the card boundary is not a new attempt.
     if(listener.ready || listener.attack!==null)armed=true;
     if(f.missed && f.reason==='未分离出新拨弦' && !armed)return;
@@ -495,7 +541,6 @@ function monitor(session,track) {
       return;
     }
     const note=q.note;
-    const position=note.string+' 弦'+(note.fret?' '+note.fret+' 品':'空弦');
 
     if(attempt.right){
       feedback('✓ '+targetName(note),'right');
@@ -504,13 +549,12 @@ function monitor(session,track) {
       skip.disabled=true;
       timer=setTimeout(advance,1500);
     }else{
-      suggest();
       if(attempt.sameNote){
         feedback(targetName(note)+' 音准偏'+(attempt.offset<0?'低':'高'),'pitch');
         show('请先止弦','检查调音和按弦，再试一次');
       }else{
         feedback('听到 '+attempt.detected.split(' ')[0]+'，目标是 '+targetName(note),'wrong');
-        show('请先止弦','试试 '+position+'，再弹一次');
+        show('请先止弦','再弹一次，或打开指板查看提示');
       }
     }
   }

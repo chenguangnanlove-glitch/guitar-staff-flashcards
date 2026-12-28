@@ -93,32 +93,33 @@ export function record(q,f,options,rate){
 }
 
 export function report(questions,system,rates,range="全六弦",prior={total:0}){
-  let first=0,retry=0,miss=0,timeout=0,skip=0;
+  let assisted=prior.assisted||0,first=0,retry=0,miss=0,timeout=0,skip=0;
   if(prior.total)({first,retry,miss,timeout,skip}=prior);
-  const lines=questions.map(({note,events,ms,skipped,dropped},i)=>{
+  const lines=questions.map(({note,events,ms,skipped,dropped,hinted},i)=>{
     const valid=events.filter(e=>e.valid);
+    if(hinted)assisted++;
     if(skipped)skip++;
-    else if(valid[0]?.right)first++;
+    else if(valid[0]?.right&&!hinted)first++;
     else if(valid.some(e=>e.right))retry++;
     timeout+=(dropped?.timeout||0)+events.filter(e=>e.timeout).length;
     miss+=(dropped?.miss||0)+events.filter(e=>!e.valid&&!e.timeout).length;
     const errors=(dropped?.errors||0)+valid.filter(e=>!e.right).length;
-    const status=skipped?'跳过':errors?'提示后答对':'首次有效答对';
+    const status=skipped?'跳过':hinted?'本题提示后答对':errors?'重试后答对':'首次有效答对';
     return [
       (prior.total+i+1)+'. 目标 '+targetName(note)+' · '+status+' · 总用时 '+seconds(ms),
-      '首次有效 '+(valid.length?seconds(valid[0].ms):'无检测')+' · 超限 '+errors+' · 有效重试 '+Math.max(0,valid.length+(dropped?.errors||0)-1),
+      (hinted?'已查看建议位置 · ':'')+'首次有效 '+(valid.length?seconds(valid[0].ms):'无检测')+' · 超限 '+errors+' · 有效重试 '+Math.max(0,valid.length+(dropped?.errors||0)-1),
       ...(dropped?['本题仅列最近诊断和首次有效记录，已合计更早事件。']:[]),
       ...events.map((e,j)=>'  '+(j+1)+') '+seconds(e.ms)+' '+e.description),
       ...(skipped?['  '+seconds(ms)+' 跳过']:[])
     ].join('\n');
   });
-  const summary='首次有效答对 '+first+' 题 · 提示后答对 '+retry+' 题\n跳过 '+skip+' 题 · 未稳定识别 '+miss+' 次 · 超时 '+timeout+' 次';
+  const summary='独立首次答对 '+first+' 题 · 提示或重试后答对 '+retry+' 题\n跳过 '+skip+' 题 · 未稳定识别 '+miss+' 次 · 超时 '+timeout+' 次';
   const text=['看谱弹奏 v2.1 · '+range+' · 0–3 品 · '+(prior.total+questions.length)+' 题',system,
     '分析采样率 '+[...rates].join(' / ')+' Hz · 实音 ±40 音分',
     '默认起音 '+defaults.rise+'dB / 清晰度 '+defaults.clarity+'，实际设置见各次记录',
-    summary,'用时从本题可检测时起，暂停不计。15 秒无检测提示一次，可继续弹。未判分不算错。',
+    summary,'查看本题提示 '+assisted+' 题（含跳过） · 超限次数仅统计有效错误','用时从本题可检测时起，暂停不计。15 秒无检测提示一次，可继续弹。未判分不算错。',
     '检测事件不等于实际拨弦次数，漏检需人工对照。',...(prior.total?['明细保留最近约 300 题，以上合计包含此前所有题。']:[]),...lines].join('\n\n');
-  return {summary,text,counts:{first,retry,skip,miss,timeout}};
+  return {summary,text,counts:{first,retry,skip,miss,timeout,assisted}};
 }
 
 export const routes=[

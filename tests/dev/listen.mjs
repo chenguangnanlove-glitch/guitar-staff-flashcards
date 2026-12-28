@@ -98,8 +98,9 @@ try {
   assert.equal(await p.inputValue('#report'),'');
   await p.evaluate(()=>window.probeStream=stream);
   await click('#toggle');await state('等待新拨弦');
+  await click('#suggest');await p.waitForSelector('#board[open]');
   await p.evaluate(()=>{Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'));});
-  assert.ok(await off());
+  assert.ok(await off());assert.ok(await p.isHidden('#board'));
   await p.evaluate(()=>{delete document.hidden;document.dispatchEvent(new Event('visibilitychange'));});
   assert.equal(await p.evaluate(()=>calls),3);
   await click('#toggle');await state('等待新拨弦');
@@ -131,6 +132,24 @@ try {
     assert.equal(await p.textContent('#verdict'),'');
     assert.equal(await p.locator('#staff .flow').count(),i?3:2);
     assert.ok(await p.isHidden('#board'));
+    if(i===0||i===3){
+      await click('#suggest');
+      assert.equal(await p.locator('#board .duet-note').count(),17);
+      assert.equal(await p.locator('#board .fb-target-dot').count(),0);
+      assert.doesNotMatch(await p.innerText('#boardText'),/建议/);
+      if(i===0){
+        await click('#labels [value=solfege]');
+        assert.match(await p.textContent('#wood'),/sol/);
+        await p.evaluate(m=>play(440*2**((m-69)/12)),notes[i]);
+        await p.waitForTimeout(430);
+      }else{
+        await click('#reveal');
+        await p.waitForSelector('#board .fb-target-dot');
+      }
+      await click('#closeBoard');
+      if(i===0)await p.waitForTimeout(1200);
+      assert.equal(await p.textContent('#verdict'),'');
+    }
     if(i===1){
       assert.equal(await p.evaluate(()=>getComputedStyle(document.querySelector('#staff .flow')).animationName),'slide');
       await p.emulateMedia({reducedMotion:'reduce'});
@@ -139,8 +158,8 @@ try {
       await p.waitForSelector('#verdict.wrong');
       assert.match(await p.textContent('#verdict'),/目标/);
       await p.waitForTimeout(200);
-      assert.match(await p.textContent('#hint'),/试试/);
-      await p.waitForSelector('#board .fb-target-dot');
+      assert.match(await p.textContent('#hint'),/指板/);
+      assert.ok(await p.isHidden('#board'));
       await shot('Wrong');
       await play(notes[i]-.46);
       await p.waitForSelector('#verdict.pitch');
@@ -180,8 +199,8 @@ try {
   }
   await p.waitForFunction(()=>document.querySelector('#counter').textContent==='第 11 题');
   assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('gsf:playing:v1')).history.length),1);
-  await click('#suggest');
-  await p.waitForSelector('#board .fb-target-dot');
+  await click('#suggest');await click('#reveal');
+  await p.waitForSelector('#board .fb-target-dot');await click('#closeBoard');
   await click('#skip');
   await click('#end');
   await p.waitForSelector('#results');
@@ -190,10 +209,12 @@ try {
   assert.equal(holds.length,9);
   assert.ok(holds.every((ms,i)=>i===3 || ms>=1490));
   assert.ok(await off());
-  assert.match(await p.textContent('#summary'),/首次有效答对 8 题 · 提示后答对 1 题\n跳过 2 题/);
+  assert.match(await p.textContent('#summary'),/独立首次答对 7 题 · 提示或重试后答对 2 题\n跳过 2 题/);
   await shot('Result');
   const output=await p.inputValue('#report');
   assert.ok(output.includes('看谱弹奏')&&!output.includes('试用')&&!output.includes('A4 '));
+  assert.match(output,/4\. 目标 .*本题提示后答对.*\n已查看建议位置 .*超限 0/);
+  assert.match(output,/查看本题提示 2 题/);
   assert.match(output,/分析采样率 \d+ Hz/);
   assert.match(output,/偏差超限.*音分/);
   assert.match(output,/首次有效 无检测/);
@@ -207,6 +228,9 @@ try {
   assert.equal(await store(),before);
   const saved=await p.evaluate(()=>JSON.parse(localStorage.getItem('gsf:playing:v1')));
   assert.equal(saved.history.length,2);
+  assert.equal(saved.history[0].first,7);
+  assert.equal(saved.history[0].retry,2);
+  assert.ok(!saved.levels['04'].includes(deck()[3].note.key));
   assert.equal(saved.played.length,9);
   assert.equal(saved.review.length,3);
   await ctx.setOffline(true);

@@ -4,7 +4,7 @@ import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {extname} from 'node:path';
 let root=process.env.OLD_DIST;
-assert.ok(root,'Set OLD_DIST to a static build of 40a67dc');
+assert.ok(root,'Set OLD_DIST to a static build of bb6a588');
 const server=createServer(async(req,res)=>{
   let path=new URL(req.url,'http://localhost').pathname;
   if(path.endsWith('/'))path+='index.html';
@@ -43,6 +43,7 @@ try{
  await p.click('a[href="./listen/"]');
  await p.waitForFunction(()=>document.querySelector('#toggle')?.disabled===false);
  await p.waitForSelector('[data-route="07"]');assert.match(await p.textContent("#played"),/已练 1 /);
+ assert.equal(await p.locator("dialog#board").count(),1);
  assert.equal(await p.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),seed);
  console.log('PASS SW upgrade + offline first entry + seeded old progress');
 }finally{await browser.close();server.close();}
