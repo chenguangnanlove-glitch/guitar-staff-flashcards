@@ -14,7 +14,9 @@ const current=()=>questions[index];
 
 function draw(){
   const q=current();
-  byId('counter').textContent='第 '+(index+1)+' / 10 题';
+  const label=document.createElement('span');
+  label.textContent='第 '+(index+1)+' / 10 题';
+  byId('counter').replaceChildren(label);
   document.querySelector('progress').value=index;
   renderStaff(byId('staff'),q.note.pitch,{width:320,height:152,staveY:16});
   snapshot.textContent='';
@@ -239,9 +241,9 @@ function monitor(session,track) {
     verdict.className=attempt.right?'right':'wrong';
     if(attempt.right){
       verdict.textContent='✓ 弹对了 · '+name(note.actualMidi)+' · '+attempt.deviation;
-      show('请止弦',index===9?'即将显示本组结果':'准备下一题');
+      show(index===9?'答对了 · 本组完成':'答对了 · 即将进入下一题',index===9?'即将显示本组结果':'请先止弦，等新谱面出现再弹');
       skip.disabled=true;
-      timer=setTimeout(advance,700);
+      timer=setTimeout(advance,1500);
     }else{
       verdict.textContent='听到 '+attempt.detected+'（'+attempt.deviation+'） · 目标 '+name(note.actualMidi)+'，建议 '+position+'。请再试一次';
     }

@@ -39,6 +39,14 @@ input{display:block;width:100%;height:40px;accent-color:var(--primary,#417661)}l
 a{display:inline-block;color:var(--primary-strong);padding:10px 0;font-weight:bold}
 header{justify-content:space-between}h1{font-size:20px}
 #counter{font-weight:bold;color:var(--primary-strong);text-align:center}
+#counter span{display:inline-block;font-size:19px;padding:1px 14px;border-radius:16px;background:var(--primary-soft)}
+#staff svg{border-radius:12px}
+@media(prefers-reduced-motion:no-preference){
+  #counter span{animation:next-label 950ms ease-out}
+  #staff svg{animation:next-staff 950ms ease-out}
+  @keyframes next-label{0%,45%{background:var(--primary);color:white}}
+  @keyframes next-staff{0%,40%{box-shadow:inset 0 0 0 3px var(--primary-outline)}}
+}
 progress{display:block;width:100%;height:10px;accent-color:var(--primary)}
 .actions{display:flex;gap:10px}#skip,#reset{background:var(--primary-soft);color:var(--primary-strong)}
 button:disabled{opacity:.55}#report{width:100%;height:40vh;font:16px/1.6 system-ui;padding:10px;background:#fbfcfa;border:1px solid #bdcdc4;border-radius:12px}
@@ -60,7 +68,7 @@ button:disabled{opacity:.55}#report{width:100%;height:40vh;font:16px/1.6 system-
 </section>
 <div id="play" hidden>
 <section>
-<div id="counter"></div><progress max="10" value="0"></progress>
+<div id="counter" aria-live="polite" aria-atomic="true"></div><progress max="10" value="0"></progress>
 <div id="staff"></div>
 
 </section></div>

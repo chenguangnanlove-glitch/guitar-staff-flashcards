@@ -86,11 +86,23 @@ try {
     await p.waitForTimeout(140);
     await p.evaluate(m=>play(440*2**((m-69)/12),.02,1.15),midi);
   };
+  await p.evaluate(()=>{
+    window.holds=[];
+    const v=document.querySelector('#verdict');
+    let start;
+    new MutationObserver(()=>{
+      if(v.matches('.right') && v.textContent)start??=performance.now();
+      else if(start){holds.push(performance.now()-start);start=null;}
+    }).observe(v,{childList:true,attributes:true});
+  });
   for(let i=0;i<10;i++){
     await p.waitForFunction(i=>document.querySelector('#counter').textContent==='第 '+(i+1)+' / 10 题',i);
     assert.equal(await p.getAttribute('#staff svg','aria-label'),'五线谱上的一个音符');
     assert.equal(await p.textContent('#verdict'),'');
     if(i===1){
+      assert.equal(await p.evaluate(()=>getComputedStyle(document.querySelector('#staff svg')).animationName),'next-staff');
+      await p.emulateMedia({reducedMotion:'reduce'});
+      assert.equal(await p.evaluate(()=>getComputedStyle(document.querySelector('#counter span')).animationName),'none');
       await play(notes[i]+12);
       await p.waitForSelector('#verdict.wrong');
       assert.match(await p.textContent('#verdict'),/目标.*建议/);
@@ -101,8 +113,31 @@ try {
     }
     await play(notes[i]);
     await p.waitForSelector('#verdict.right',{timeout:3500}).catch(async err=>{console.log(await p.innerText('body'));throw err;});
+    assert.equal(await p.textContent('#state'),i===9?'答对了 · 本组完成':'答对了 · 即将进入下一题');
+    assert.ok(await p.isDisabled('#skip'));
+    if(i===0){
+      await p.waitForTimeout(550);
+      // Start the next note too early and hold it past the card boundary.
+      await p.evaluate(m=>play(440*2**((m-69)/12),.08,1.5),notes[1]);
+      await p.waitForTimeout(500);
+      assert.equal(await p.textContent('#counter'),'第 1 / 10 题');
+      assert.ok(await p.isVisible('#verdict.right'));
+    }
+    if(i===4){
+      await p.evaluate(()=>{Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'));});
+      assert.ok(await off());
+      await p.waitForTimeout(1650);
+      await p.evaluate(()=>{delete document.hidden;document.dispatchEvent(new Event('visibilitychange'));});
+      assert.equal(await p.textContent('#counter'),'第 6 / 10 题');
+      assert.ok(await off());
+      await click('#toggle');await state('等待新拨弦');
+    }
   }
   await p.waitForSelector('#results');
+  const holds=await p.evaluate(()=>holds);
+  console.log('feedback ms',holds);
+  assert.equal(holds.length,9);
+  assert.ok(holds.every((ms,i)=>i===3 || ms>=1490));
   assert.ok(await off());
   assert.match(await p.textContent('#summary'),/首次有效答对 8 题 · 提示后答对 1 题\n跳过 1 题/);
   const output=await p.inputValue('#report');
@@ -110,6 +145,8 @@ try {
   assert.match(output,/偏差超限.*音分/);
   assert.match(output,/首次有效 无检测/);
   assert.equal(output.match(/\d+\. 目标 /g).length,10);
+  assert.equal(output.match(/\) [\d.]+秒 正确/g).length,9);
+  assert.ok(Number(output.match(/5\. 目标 .*总用时 ([\d.]+)秒/)[1])<1.5);
   await click('#copy');assert.equal(await p.evaluate(()=>copied),output);
   await p.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:null}));
   await click('#copy');
