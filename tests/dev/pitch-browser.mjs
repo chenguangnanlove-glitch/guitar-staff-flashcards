@@ -41,14 +41,17 @@ try {
   }
   assert.equal(await p.evaluate(()=>calls),0);
   await click('summary');
-  await p.locator('#rise').fill('5');await p.locator('#clarity').fill('0.8');
-  await click('#reset');assert.equal(await p.inputValue('#rise'),'8');assert.equal(await p.inputValue('#clarity'),'0.9');
+  await p.locator('#rise').fill('9');await p.locator('#clarity').fill('0.8');
+  await click('#reset');assert.equal(await p.inputValue('#rise'),'5');assert.equal(await p.inputValue('#clarity'),'0.82');
   await click('#toggle');await state('等待新拨弦');
   await p.waitForTimeout(180);
   await p.evaluate(()=>play(196));
   await p.waitForSelector('#verdict.right');
   console.log(await p.textContent('#verdict'),await p.textContent('#diagnostics'));
+  const shot=await p.textContent('#snapshot');
+  assert.match(shot,/目标 G3 · 通过/);
   await p.waitForTimeout(1500);
+  assert.equal(await p.textContent('#snapshot'),shot);
   assert.equal(await p.textContent('#verdict'),'');
   await p.evaluate(()=>play(196));
   await p.waitForSelector('#verdict.right');
@@ -57,7 +60,7 @@ try {
   assert.equal(await p.textContent('#verdict'),'');
   await p.evaluate(()=>play(196));
   await p.waitForSelector('#verdict.wrong');
-  console.log(await p.textContent('#verdict'));
+  assert.match(await p.textContent('#snapshot'),/目标 G4 · 超出.*\n实测 G3/);
   await p.evaluate(()=>{Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'));});
   assert.ok(await off());
   await p.evaluate(()=>{delete document.hidden;document.dispatchEvent(new Event('visibilitychange'));});

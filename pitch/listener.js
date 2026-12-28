@@ -1,6 +1,6 @@
 import { PitchDetector } from './vendor/pitchy-4.1.0.js';
 
-export const defaults = { rise: 8, clarity: 0.90 };
+export const defaults = { rise: 5, clarity: 0.82 };
 export const cents = (hz, midi) => 1200 * Math.log2(hz / 440) - 100 * (midi - 69);
 export const matches = (hz, midi) => hz > 0 && Math.abs(cents(hz, midi)) <= 40 + 1e-8;
 const median = values => [...values].sort((a,b)=>a-b)[Math.floor(values.length/2)];
@@ -79,9 +79,10 @@ export class Listener {
     this.reset();
   }
   reset() {
-    this.warning=-Infinity;
+    this.quietSince=null;
+    this.reported=false;
+    this.marginal=null;
     this.recent = [];
-    this.quiet = 0;
     this.ready = false;
     this.attack = null;
     this.pitches = [];
@@ -103,46 +104,65 @@ export class Listener {
     }
     const prior=this.recent.length?median(this.recent):db;
     const rise=db-prior;
+    // A fresh step above even the loudest recent frame can separate
+    // a new pluck from a tonal room sound without waiting for silence.
+    const fresh=this.recent.length>=6 && db-Math.max(...this.recent)>=options.rise;
     this.recent.push(db);
-    if(this.recent.length>5)this.recent.shift();
-    if(db>this.floor+1 || db>-55){
+    if(this.recent.length>6)this.recent.shift();
+    if(db>-94){
       const [hz,clarity]=this.detector.findPitch(window,this.rate);
       out.clarity=clarity||0;
       out.hz=hz||0;
     }
+    const periodic=out.hz>=140 && out.clarity>=.5;
+    const ambient=!periodic && Math.abs(rise)<3;
+    // A noise step can open a window before the actual pluck.
     if(this.attack!==null && now-this.attack>=110 && rise>=options.rise &&
-        this.pitches.length===0){
+        !this.pitches.length && !this.best){
       this.attack=null;
       this.ready=true;
     }
     if(this.attack===null){
-      if(this.ready && out.snr>=options.rise && rise>=options.rise-2){
+      if((this.ready || fresh) && rise>=options.rise && db>=-92){
         this.attack=now;
-        this.baseline=Math.max(prior,this.floor);
+        this.baseline=Math.max(-96,prior);
         this.peak=db;
-        this.initial=db;
-        this.early=db;
         this.ready=false;
-        this.quiet=0;
+        this.quietSince=null;
         this.pitches=[];
-        this.warning=0;
+        this.best=null;
+        this.reason='环境声干扰';
       } else {
-        // Do not train on ringing strings, pitched sounds or transients.
-        const ambient=(out.clarity<.42 || out.hz<140) && Math.abs(rise)<3;
+        // Re-arm on a short non-tonal pause, even when the room is
+        // louder than calibration. Never train on a sustained pitch.
         if(ambient){
           this.samples.push(db);
           this.samples.shift();
           const delta=median(this.samples)-this.floor;
-          this.floor=Math.max(-92,this.floor+Math.max(-.6,Math.min(.35,delta*.09)));
+          this.floor=Math.max(-92,this.floor+Math.max(-1,Math.min(.5,delta*.12)));
         }
-        this.quiet=db<=this.floor+Math.min(4,options.rise-1)?this.quiet+1:0;
-        if(this.quiet>=4)this.ready=true;
-        if(out.snr>options.rise && rise<2)this.ready=false;
-        if(!this.ready)out.state='请先止弦，再拨一次';
-        if((this.warning>0 && now<this.warning) || this.floor>-38 || (!this.ready && ambient && out.snr>8)){
+        if(ambient || db<=-94){
+          this.quietSince??=now;
+          if(now-this.quietSince>=75){
+            this.ready=true;
+            this.reported=false;
+            this.marginal=null;
+          }
+        }else this.quietSince=null;
+        if(!this.ready)out.state=periodic?'余音中，等待新拨弦':'正在适应背景声';
+        if(ambient && (this.floor>-38 || out.snr>8)){
           out.noisy=true;
           out.state='环境声较大，请靠近吉他';
         }
+        if(periodic && !this.reported){
+          this.marginal??=now;
+          if(now-this.marginal>=100){
+            out.missed=true;
+            out.reason=this.ready?'未触发起音':'未分离出新拨弦';
+            this.reported=true;
+            this.ready=false;
+          }
+        }else if(!periodic)this.marginal=null;
         return out;
       }
     }
@@ -150,35 +170,69 @@ export class Listener {
     out.snr=db-this.baseline;
     out.state='音高尚未稳定';
     this.peak=Math.max(this.peak,db);
-    if(elapsed<=48)this.initial=Math.max(this.initial,db);
-    const reject=()=>{
+    if(elapsed>=650 || (elapsed>=120 && db<this.baseline+2 && !periodic)){
       this.attack=null;
-      this.warning=now+1300;
-      out.state='环境声较大，请靠近吉他';
-      out.noisy=true;
+      this.reported=true;
+      out.reason=this.reason;
+      out.sample=this.best;
+      out.state=this.reason;
+      out.noisy=!this.best;
       out.missed=true;
       return out;
-    };
-    if(elapsed>=520 || (elapsed>=100 && this.peak-db>17) ||
-        (elapsed>=65 && db-this.initial>5))return reject();
-    if(elapsed<Math.max(65,window.length/this.rate*1000-12))return out;
-    // Frequencies below the filter transition cannot be validated reliably.
-    // Never fold them into the target octave.
-    const hz=out.snr>=Math.max(3,options.rise-5) && out.clarity>=options.clarity ?
-      fundamental(window,this.rate,out.hz,this.baseline):0;
-    if(hz<140 || series(window,this.rate,hz)<.84){
-      this.pitches=[];
+    }
+    if(elapsed<48)return out;
+    if(periodic && (!this.best || this.best.clarity<out.clarity)){
+      this.best={...out};
+      this.reason='清晰度不足';
+    }
+    if(out.clarity<options.clarity || out.hz<140)return out;
+    if(out.snr<2){
+      this.reason='拨弦与背景太接近';
       return out;
     }
+    const hz=fundamental(window,this.rate,out.hz,this.baseline);
+    if(hz<140){
+      this.reason='基音与泛音难区分';
+      return out;
+    }
+    this.reason='音高不稳定';
     out.hz=hz;
     const frames=this.pitches;
-    if(frames.length && Math.abs(1200*Math.log2(hz/frames[0].hz))>13)frames.length=0;
+    if(frames.length && (now-frames.at(-1).now>80 ||
+        Math.abs(1200*Math.log2(hz/frames[0].hz))>22))frames.length=0;
     frames.push({hz,now,db});
-    if(frames.length>=4 && now-frames[0].now>=96){
-      if((this.peak-db<.65 || this.initial-this.early>6 && this.peak-db<1.2) || db-frames[0].db>2.5 || this.peak-db>14)return reject();
+    // Weak harmonic support or a flat/rising envelope calls for more
+    // observation, not an automatic rejection (phone AGC, soft attack).
+    // The last 20 ms may already be silent while the longer pitch
+    // window still contains the preceding sound.
+    if(db<-92 || (frames.length>1 && frames.at(-2).db-db>10)){
+      frames.length=0;
+      return out;
+    }
+    const drop=this.peak-db;
+    const flat=drop<.8 || db>=frames[0].db;
+    const wait=flat ? 225 : series(window,this.rate,hz)<.65 ? 150 : 50;
+    if(frames.length>=3 && now-frames[0].now>=wait){
+      const span=frames.map(f=>f.hz);
+      const spread=1200*Math.log2(Math.max(...span)/Math.min(...span));
+      // Sustained, modulating tones need a more stable stretch.
+      const pure=(flat || drop>8) &&
+        Math.max(amplitude(window,this.rate,hz*2),amplitude(window,this.rate,hz*3))
+        <.06*amplitude(window,this.rate,hz);
+      if(flat && spread>(pure?3:12)){
+        frames.shift();
+        return out;
+      }
+      // A fast, nearly sinusoidal impact needs another cue.
+      if(pure && frames[0].db-db>.16*(now-frames[0].now)){
+        this.reason='短促冲击声，音色不明确';
+        frames.shift();
+        return out;
+      }
       out.result=median(frames.map(f=>f.hz));
-      out.state='已检测，止弦后可再弹';
+      out.state='已检测';
       this.attack=null;
+      this.reported=true;
     }
     return out;
   }

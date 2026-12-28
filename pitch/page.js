@@ -103,7 +103,7 @@ function select(note) {
   renderStaff(byId('staff'),note.pitch,{width:320,height:152,staveY:16,ariaLabel:'目标实音 '+spellPitch(note.actualMidi).fullName});
   if (active?.listener) {
     active.listener.reset();
-    show('请先止弦，再拨一次','换音后需要重新拨弦。');
+    show('正在切换目标','换音后需要重新拨弦。');
   }
 }
 for(const note of pool) {
@@ -164,11 +164,20 @@ function monitor(session,track) {
     diagnostics.textContent=live+'\n清晰度 '+f.clarity.toFixed(2)+' · '+ctx.sampleRate+' Hz\n音量 '+Math.round(f.db)+' dBFS · 底噪 '+Math.round(f.floor)+' dBFS · 高出背景 '+Math.max(0,Math.round(f.snr))+' dB';
     if(f.db>-115) lastInput=now;
     show(now-lastInput>2000?'已授权，暂无有效输入':f.state,
-      f.noisy ? '暂停片刻，先止弦再重弹' : f.hz>=140 ? '实时 '+nameOf(f.hz)+'　'+deviation(f.hz) : '请一次只弹一个音');
+      f.noisy ? '靠近吉他，等背景声稳定' : f.hz>=140 ? '实时 '+nameOf(f.hz)+'　'+deviation(f.hz) : '请一次只弹一个音');
     if(now>=clearAt || f.noisy || listener.attack!==null) {
       verdict.className='';
       verdict.textContent='';
       clearAt=Infinity;
+    }
+    if(f.result || f.missed){
+      const sample=f.sample||f;
+      const hz=f.result || (sample.hz>=140 && sample.clarity>=.5 ? sample.hz : 0);
+      const heard=hz ? nameOf(hz)+' · '+hz.toFixed(1)+' Hz · '+deviation(hz) : '无可靠音高';
+      const reason=f.result ? (matches(hz,target.actualMidi)?'通过':'超出 ±40 音分') : '未判分 · '+f.reason;
+      byId('snapshot').textContent='最近一次 · 目标 '+spellPitch(target.actualMidi).fullName+' · '+reason+
+        '\n实测 '+heard+'\n清晰度 '+sample.clarity.toFixed(2)+' · 音量 '+Math.round(sample.db)+' / 底噪 '+Math.round(sample.floor)+' dBFS'+
+        '\n起音门槛 '+options.rise+' dB · 最低清晰度 '+options.clarity.toFixed(2);
     }
     if(f.result) {
       clearAt=now+1350;
@@ -178,7 +187,7 @@ function monitor(session,track) {
     } else if(f.missed) {
       clearAt=now+1350;
       verdict.className='';
-      verdict.textContent='未听清，请止弦后再弹';
+      verdict.textContent='未判分 · '+f.reason;
     }
   }
   session.frame=requestAnimationFrame(read);
