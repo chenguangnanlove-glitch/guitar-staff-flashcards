@@ -73,6 +73,9 @@ try {
   await p.waitForSelector('#intro');
   await p.waitForFunction(()=>!document.querySelector('#toggle').disabled);
   assert.equal(await p.evaluate(()=>calls),0);
+  assert.equal(await p.locator('#routes button').count(),7);
+  await click('[data-route="05"]');
+  await click('[data-route="04"]');
   const shot=async label=>{
     if(process.env.SHOTS){
       await p.evaluate(()=>scrollTo(0,0));
@@ -123,11 +126,13 @@ try {
     }).observe(v,{childList:true,attributes:true});
   });
   for(let i=0;i<10;i++){
-    await p.waitForFunction(i=>document.querySelector('#counter').textContent==='第 '+(i+1)+' / 10 题',i);
+    await p.waitForFunction(i=>document.querySelector('#counter').textContent==='第 '+(i+1)+' 题',i);
     assert.equal(await p.getAttribute('#staff svg','aria-label'),'五线谱上的一个音符');
     assert.equal(await p.textContent('#verdict'),'');
+    assert.equal(await p.locator('#staff .flow').count(),i?3:2);
+    assert.ok(await p.isHidden('#board'));
     if(i===1){
-      assert.equal(await p.evaluate(()=>getComputedStyle(document.querySelector('#staff svg')).animationName),'next-staff');
+      assert.equal(await p.evaluate(()=>getComputedStyle(document.querySelector('#staff .flow')).animationName),'slide');
       await p.emulateMedia({reducedMotion:'reduce'});
       assert.equal(await p.evaluate(()=>getComputedStyle(document.querySelector('#counter span')).animationName),'none');
       await play(notes[i]+12);
@@ -135,6 +140,7 @@ try {
       assert.match(await p.textContent('#verdict'),/目标/);
       await p.waitForTimeout(200);
       assert.match(await p.textContent('#hint'),/试试/);
+      await p.waitForSelector('#board .fb-target-dot');
       await shot('Wrong');
       await play(notes[i]-.46);
       await p.waitForSelector('#verdict.pitch');
@@ -151,14 +157,14 @@ try {
     if(i===6){await state('等待新拨弦');await shot('Bass');}
     await play(notes[i]);
     await p.waitForSelector('#verdict.right',{timeout:3500}).catch(async err=>{console.log(await p.innerText('body'));throw err;});
-    assert.equal(await p.textContent('#state'),i===9?'答对了 · 本组完成':'答对了 · 即将进入下一题');
+    assert.equal(await p.textContent('#state'),'答对了 · 即将进入下一题');
     assert.ok(await p.isDisabled('#skip'));
     if(i===0){
       await p.waitForTimeout(550);
       // Start the next note too early and hold it past the card boundary.
       await p.evaluate(m=>play(440*2**((m-69)/12),.08,1.5),notes[1]);
       await p.waitForTimeout(500);
-      assert.equal(await p.textContent('#counter'),'第 1 / 10 题');
+      assert.equal(await p.textContent('#counter'),'第 1 题');
       assert.ok(await p.isVisible('#verdict.right'));
     }
     if(i===3)await shot('Right');
@@ -167,25 +173,31 @@ try {
       assert.ok(await off());
       await p.waitForTimeout(1650);
       await p.evaluate(()=>{delete document.hidden;document.dispatchEvent(new Event('visibilitychange'));});
-      assert.equal(await p.textContent('#counter'),'第 6 / 10 题');
+      assert.equal(await p.textContent('#counter'),'第 6 题');
       assert.ok(await off());
       await click('#toggle');await state('等待新拨弦');
     }
   }
+  await p.waitForFunction(()=>document.querySelector('#counter').textContent==='第 11 题');
+  assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('gsf:playing:v1')).history.length),1);
+  await click('#suggest');
+  await p.waitForSelector('#board .fb-target-dot');
+  await click('#skip');
+  await click('#end');
   await p.waitForSelector('#results');
   const holds=await p.evaluate(()=>holds);
   console.log('feedback ms',holds);
   assert.equal(holds.length,9);
   assert.ok(holds.every((ms,i)=>i===3 || ms>=1490));
   assert.ok(await off());
-  assert.match(await p.textContent('#summary'),/首次有效答对 8 题 · 提示后答对 1 题\n跳过 1 题/);
+  assert.match(await p.textContent('#summary'),/首次有效答对 8 题 · 提示后答对 1 题\n跳过 2 题/);
   await shot('Result');
   const output=await p.inputValue('#report');
   assert.ok(output.includes('看谱弹奏')&&!output.includes('试用')&&!output.includes('A4 '));
   assert.match(output,/分析采样率 \d+ Hz/);
   assert.match(output,/偏差超限.*音分/);
   assert.match(output,/首次有效 无检测/);
-  assert.equal(output.match(/\d+\. 目标 /g).length,10);
+  assert.equal(output.match(/\d+\. 目标 /g).length,11);
   assert.equal(output.match(/\) [\d.]+秒 正确/g).length,9);
   assert.ok(Number(output.match(/5\. 目标 .*总用时 ([\d.]+)秒/)[1])<1.5);
   await click('#copy');assert.equal(await p.evaluate(()=>copied),output);
@@ -194,15 +206,19 @@ try {
   assert.ok(await p.evaluate(()=>document.querySelector('#report').selectionEnd===document.querySelector('#report').value.length));
   assert.equal(await store(),before);
   const saved=await p.evaluate(()=>JSON.parse(localStorage.getItem('gsf:playing:v1')));
-  assert.equal(saved.history.length,1);
+  assert.equal(saved.history.length,2);
   assert.equal(saved.played.length,9);
-  assert.equal(saved.review.length,2);
+  assert.equal(saved.review.length,3);
   await ctx.setOffline(true);
   await click('#repeat');await p.waitForFunction(()=>document.querySelector('#toggle span')?.textContent==='开始复习');
   await click('#scope summary');await click('[data-range=lower]');await click('#toggle');await state('等待新拨弦');
   await p.waitForFunction(()=>document.querySelector('#snapshot').textContent.includes('超时'),null,{timeout:22000});
+  await click('#skip');
   await click('#toggle');assert.ok(await off());
+  await click('header a');
+  assert.match(await p.textContent('#results h1'),/完成 1 题/);
   await click('header a');await p.waitForSelector(entry);
+  assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('gsf:playing:v1')).history.length),3);
   assert.deepEqual(errors,[]);
-  console.log('PASS',url,'10 cards, octave retry, skip, report, copy/fallback, mic, storage, offline, mobile');
+  console.log('PASS',url,'11 cards, octave retry, skip, report, copy/fallback, mic, storage, offline, mobile');
 }finally{await b.close();}

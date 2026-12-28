@@ -156,20 +156,61 @@ footer{min-height:57px}
 #choice,#rangeLabel{max-width:65%;overflow-wrap:anywhere}
 #recap{overflow-wrap:anywhere}
 @media(max-height:720px){.modes button{min-height:46px;padding:7px 10px}#coverage{padding:9px 14px}main{gap:8px}}
+
+#routes button{scroll-margin-bottom:86px}
+#routes button>div{height:48px;display:grid;align-content:center}
+#routes{display:grid;gap:7px}
+#routes button{display:grid;grid-template-columns:28px 1fr 56px 41px;align-items:center;text-align:left;border-radius:17px;border:1px solid #dce5dd;background:white;color:inherit;padding:7px 10px;font-size:16px}
+#routes [aria-pressed=true]{background:var(--primary-container);color:var(--on-primary-container);border-color:var(--primary-outline)}
+#routes small{display:block;font-size:13px;font-weight:400}
+#routes em{font-size:14px;font-style:normal;text-align:right}
+#routes svg{width:54px!important;height:auto}
+#routes span{font-size:14px;color:var(--primary-strong)}
+#intro:not([hidden])~#controls #actions{position:sticky;bottom:0;padding-block:6px;background:#f8faf6;z-index:2}
+#actions{gap:5px}
+#play:not([hidden])~#controls .btn{font-size:16px;min-width:0;padding:0 4px;height:48px}
+#play:not([hidden])~#controls #toggle{flex:1.65}
+#play:not([hidden])~#controls #toggle svg{display:none}
+#toggle[aria-pressed=true]::before{display:none}
+#board{text-align:center;font-size:15px;color:#43574c}
+#board svg{width:100%;height:auto;max-height:166px;display:block;margin:auto}
+.fb-board{stroke:#e0d8c9}.fb-open-zone{fill:var(--primary-soft)}
+.fb-fret-label,.fb-string-label{fill:#504c46;font-size:12px;font-weight:bold}
+.fb-nut{stroke:#6f675b;stroke-width:5}.fb-fret{stroke:#cdc4b4;stroke-width:1.4}
+.fb-string{stroke:#857864;stroke-width:1.3}.fb-string.is-muted{opacity:.45}
+.fb-dot{fill:#d7cfc0}.fb-target-ring{fill:none;stroke:var(--primary-strong);stroke-width:3}.fb-target-dot{fill:var(--primary-strong)}
+#staff{padding:4px;overflow:hidden}
+#staff svg{animation:none}
+@media(prefers-reduced-motion:no-preference){
+ #staff .flow{animation:slide .24s ease-out}
+ @keyframes slide{from{transform:translateX(76px);opacity:.35}}
+}
+header strong{font-size:clamp(15px,4vw,19px);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#mic{flex:none;font-size:12px;padding:6px 8px}
+#again,a.btn{text-decoration:none;font-size:16px}
+#play:not([hidden])~#controls #actions{margin-top:0}
+#board{padding:6px}
+#board .fb-scroll{display:grid;place-items:center}
+@media(max-height:750px){
+ main:has(#board:not([hidden])){gap:5px}
+ main:has(#board:not([hidden])) #staff{min-height:0}
+ main:has(#board:not([hidden])) #staff svg{max-height:146px}
+ #board svg{max-height:133px}
+}
+#routes [aria-pressed=true] span{color:inherit}
+#toggle{color:var(--on-primary)}
 </style></head>
 <body><main>
 <header><a id="back" href="../" aria-label="返回首页"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M15 5L8 12L15 19" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round" fill="none"/></svg></a><strong>看谱弹奏</strong>
 <div class="pill grey" id="mic"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><rect x="8" y="1" width="8" height="14" rx="4"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v4m-3 0h6" stroke="currentColor" stroke-width="2.3" fill="none" stroke-linecap="round"/></svg><span>麦克风已关</span></div></header>
 <div id="intro">
 <section class="hero" id="coverage"><b>第一把位 · 0–3 品</b><h2 id="played"></h2><progress id="mastery" max="24"></progress></section>
-<div class="modes">
-<button data-mode="natural" aria-pressed="true"><b>♩　自然音</b><small>17 个音</small></button>
-<button data-mode="all" aria-pressed="false"><b>♯ ♭　升降音</b><small>混合 / 升号 / 降号</small></button>
-<button disabled><b>双音</b><small>待开放</small></button>
-</div>
-<div class="ranges" id="spell" hidden><button data-mode="all">混合</button><button data-mode="sharp">仅升号</button><button data-mode="flat">仅降号</button></div>
-<details id="scope"><summary class="line">练习范围 <small id="choice"></small>⌄</summary>
-<div class="panel">
+<div id="routes" aria-label="等级路线"></div>
+<small class="minor">进度按本级最近一次独立首答正确的音位统计</small>
+<div class="minor">双音 · C 大调 / A 和声小调　待开放</div>
+<details id="scope"><summary class="line">自由练习 <small id="choice"></small>⌄</summary>
+<div class="panel"><div class="ranges"><button data-mode="natural">自然音</button><button data-mode="sharp">升号</button><button data-mode="flat">降号</button><button data-mode="all">混合</button></div>
+
 <div class="ranges"><button data-range="mixed">全六弦</button><button data-range="upper">上三弦</button><button data-range="lower">下三弦</button></div>
 <b>选弦 · 上三弦为 1–3 弦，可多选</b><div class="ranges" id="strings"></div>
 <b>选品 · 可多选</b><div class="ranges" id="frets"></div>
@@ -188,8 +229,9 @@ footer{min-height:57px}
 <section class="feedback" id="feedback" role="status" hidden>
 <div id="verdict"></div><h2 id="state"></h2><p id="hint"></p>
 </section>
-<footer class="push"><button class="btn" id="toggle" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><rect x="8" y="1" width="8" height="14" rx="4"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v4m-3 0h6" stroke="currentColor" stroke-width="2.3" fill="none" stroke-linecap="round"/></svg><span>开始练习</span></button>
-<button class="btn light" id="skip" hidden>跳过</button></footer>
+<footer class="push" id="actions"><button class="btn" id="toggle" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><rect x="8" y="1" width="8" height="14" rx="4"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v4m-3 0h6" stroke="currentColor" stroke-width="2.3" fill="none" stroke-linecap="round"/></svg><span>开始练习</span></button>
+<button class="btn light" id="suggest" hidden>提示</button><button class="btn light" id="skip" hidden>跳过</button><button class="btn light" id="end" hidden>结束</button></footer>
+<section id="board" hidden><b></b><div></div></section>
 <div id="notice"></div><p class="minor" id="tip">离开或切到后台会自动关麦</p>
 </div>
 <details id="history"><summary class="line">弹奏历史与复习　⌄</summary><div class="panel"><button class="btn light" id="review"></button><div id="log"></div></div></details>
@@ -209,16 +251,16 @@ footer{min-height:57px}
 </div></details>
 <div id="results" hidden>
 <section class="hero"><div class="mid gold" style="width:48px;height:48px;border-radius:50%;margin:0 auto 10px"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M2 12l2.5-2.5L10 15 20 4.5 22.5 7 10 20Z"/></svg></div>
-<h1>10 题练习完成</h1>
+<h1>练习完成</h1>
 <div class="stats" id="stats"></div></section>
 <section id="recap"></section>
 <footer hidden id="retryRow"><button id="repeat" class="btn light">复习错音</button></footer>
 <details id="records"><summary class="line"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M3 5Q3 3 5 3H19Q21 3 21 5V19H6Q4 19 4 20H20V22H5Q3 22 3 20Z"/><path d="M12 3H17V12L14.5 10L12 12Z" fill="var(--primary-outline)"/></svg>教师工具 · 完整报告<svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M5 9l7 7 7-7" stroke="currentColor" fill="none" stroke-width="2.3" stroke-linecap="round"/></svg></summary>
 <div class="panel"><b id="ungraded"></b><p id="counts"></p><p id="summary"></p><textarea readonly aria-label="完整练习报告" id="report"></textarea></div></details>
-<p class="minor push">结果仅在本页保留，离开前可复制给老师</p>
+<p class="minor push">详细报告仅在本页保留，可复制给老师</p>
 <footer><button class="btn" id="copy"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><rect x="8" y="7" width="13" height="15" rx="3"/><path d="M3 17V5Q3 2 6 2H16V5H6V17Z"/></svg>复制完整报告</button></footer>
 <div id="copied" class="minor" role="status"></div>
-<footer><button class="btn light" id="again"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M3 3V11H11L8 8A6 6 0 1 1 6 15L3 16A9.4 9.4 0 1 0 5.2 6.2Z"/></svg>再练一组</button></footer>
+<footer><button class="btn light" id="again"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M3 3V11H11L8 8A6 6 0 1 1 6 15L3 16A9.4 9.4 0 1 0 5.2 6.2Z"/></svg>继续本级</button><a href="./" class="btn light">返回等级</a></footer>
 </div>
 </main>
 <script src="../vendor/vexflow.js"></script>

@@ -1,6 +1,7 @@
+import {renderFingerboard} from '../js/fingerboard.js';
 import {renderStaff,ensureStaffFonts} from '../js/staff.js';
 import {Listener,defaults} from '../pitch/listener.js';
-import {deck,device,name,record,report,pool,targetName,finishSet} from './session.js';
+import {deck,device,name,record,report,pool,targetName,finishSet,routes} from './session.js';
 import {applyTheme} from '../js/theme.js';
 import {loadSettings,loadPlaying,savePlaying} from '../js/storage.js';
 
@@ -15,6 +16,22 @@ const groups={upper:[1,2,3],lower:[4,5,6],mixed:allStrings};
 const selection={strings:allStrings,frets:[0,1,2,3],mode:'natural'};
 const progress=loadPlaying();
 const modeLabel={natural:'自然音',all:'混合',sharp:'升号',flat:'降号'};
+let route=routes[3];
+function buildRoutes(){
+  for(const r of routes){
+    const notes=pool(r.config);
+    const count=notes.filter(n=>progress.levels[r.id]?.includes(n.key)).length;
+    const b=document.createElement('button');
+    b.dataset.route=r.id;
+    b.innerHTML='<span>'+r.id+'</span><b>'+r.title+'<small>'+r.scope+'</small></b><div aria-hidden="true"></div><em>'+count+'/'+notes.length+'</em>';
+    b.onclick=()=>{
+      byId('scope').open=false;
+      choose(r.config,r);
+    };
+    byId('routes').append(b);
+    renderStaff(b.querySelector('div'),notes[0].pitch,{width:123,height:136,staveY:17,noteStartX:78});
+  }
+}
 function updateSelection(){
   if(active&&!questions)stop();
   const {strings,frets,mode,review}=selection;
@@ -24,17 +41,20 @@ function updateSelection(){
   rangeName=review?'错音复习':modeLabel[mode]+' · '+scope;
   byId('choice').textContent=scope;
   byId('rangeLabel').textContent=review?'错音复习':scope;
-  byId('spell').hidden=mode==='natural'||!!review;
+  if(route)rangeName=route.id+' '+route.title;
+  for(const b of document.querySelectorAll('[data-route]'))b.setAttribute('aria-pressed',b.dataset.route===route?.id);
+  byId('choice').textContent=route||review?'自选弦与品':modeLabel[mode]+' · '+scope;
   for(const b of document.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',!review &&
     (b.closest('.modes') && b.dataset.mode==='all'?mode!=='natural':mode===b.dataset.mode));
   for(const b of document.querySelectorAll('[data-range]'))b.setAttribute('aria-pressed',equal(groups[b.dataset.range]));
   for(const b of document.querySelectorAll('[data-set]'))b.setAttribute('aria-pressed',selection[b.dataset.set].includes(+b.value));
   byId('empty').hidden=pool(selection).length>0;
   toggle.disabled=!fontsReady||!byId('empty').hidden;
-  buttonLabel.textContent=review?'开始复习':'开始练习';
+  buttonLabel.textContent=review?'开始复习':route?'开始 · '+route.title:'开始自由练习';
   byId('review').textContent=review?'退出复习':'复习错音 · '+progress.review.length+' 个';
 }
-function choose(values){
+function choose(values,next=null){
+  route=next;
   delete selection.review;
   Object.assign(selection,values);
   updateSelection();
@@ -58,6 +78,7 @@ for(const [key,list] of [['strings',allStrings],['frets',[0,1,2,3]]]){
 byId('openStrings').onclick=()=>choose({strings:allStrings,frets:[0],mode:'natural'});
 byId('review').disabled=!progress.review.length;
 byId('review').onclick=()=>{
+  byId('scope').open=false;
   choose(selection.review?{}:{strings:allStrings,frets:[0,1,2,3],review:progress.review});
   byId('history').open=false;
   toggle.focus();
@@ -71,17 +92,85 @@ if(!progress.history.length)byId('log').textContent='完成一组后，这里会
 byId('played').textContent='已练 '+progress.played.length+' / 24 个音';
 byId('mastery').value=progress.played.length;
 let index=0, timer=null, lastTick=null, armed=false;
+const mistakes=new Set();
+let prior={total:0}, checkpoint=0, finished=false, correct=0;
 const current=()=>questions[index];
+const summaryOf=qs=>report(qs,device(navigator.userAgent,navigator.maxTouchPoints),rates,rangeName);
+function saveCompleted(){
+  if(!questions || finished)return true;
+  const completed=index+Number(timer!==null);
+  while(checkpoint<completed){
+    const batch=questions.slice(checkpoint,Math.min(completed,checkpoint+10));
+    if(!savePlaying(finishSet(loadPlaying(),batch,summaryOf(batch).counts,rangeName,route?.id))){
+      byId('notice').textContent='本机保存失败，请检查存储空间';
+      return false;
+    }
+    checkpoint+=batch.length;
+  }
+  return true;
+}
+
+// Each slot is its own measure so an accidental cannot carry into another prompt.
+function staffWindow(){
+  const vf=globalThis.VexFlow;
+  const host=document.createElement('div');
+  const renderer=new vf.Renderer(host,vf.Renderer.Backends.SVG);
+  renderer.resize(282,152);
+  const ctx=renderer.getContext(),svg=ctx.svg;
+  svg.setAttribute('viewBox','0 0 282 152');
+  svg.setAttribute('role','img');
+  svg.setAttribute('aria-label','五线谱上的一个音符');
+  svg.style.width='100%';
+  svg.style.height='auto';
+  ctx.setFillStyle(getComputedStyle(document.documentElement).getPropertyValue('--primary-container').trim());
+  ctx.fillRect(126,9,70,134);
+  ctx.setFillStyle('#202d27');
+  const stave=new vf.Stave(4,26,274).addClef('treble');
+  stave.setContext(ctx).draw();
+  for(const x of [123,199])ctx.fillRect(x,stave.getYForLine(0),1,40);
+  for(const i of [-1,0,1]){
+    const pitch=questions[index+i]?.note.pitch;
+    if(!pitch)continue;
+    const note=new vf.StaveNote({keys:[pitch.vexKey],duration:'w',clef:'treble'});
+    if(pitch.accidental)note.addModifier(new vf.Accidental(pitch.accidental),0);
+    const g=ctx.openGroup('flow');
+    g.classList.add('flow');
+    g.setAttribute('opacity',i<0 ? .35 : i===1 ? .72 : 1);
+    stave.setNoteStartX(145+76*i-(pitch.accidental?10:0));
+    vf.Formatter.FormatAndDraw(ctx,stave,[note]);
+    ctx.closeGroup();
+  }
+  byId('staff').replaceChildren(svg);
+}
+function suggest(){
+  const q=current(), note=q.note;
+  q.hinted=true;
+  const board=byId('board');
+  board.hidden=false;
+  board.querySelector('b').textContent='建议 · '+note.string+' 弦'+(note.fret?' '+note.fret+' 品':'空弦');
+  renderFingerboard(board.querySelector('div'),{disabled:true,targetPositions:[note],orientation:loadSettings().boardOrientation});
+}
+byId('suggest').onclick=()=>{
+  if(timer!==null)return;
+  if(byId('board').hidden){
+    suggest();
+    byId('board').scrollIntoView({block:'nearest'});
+  }else byId('board').hidden=true;
+};
 
 function draw(){
-  const q=current();
   const label=document.createElement('span');
-  label.textContent='第 '+(index+1)+' / 10 题';
+  label.textContent='第 '+(prior.total+index+1)+' 题';
+  byId('rangeLabel').textContent='答对 '+correct;
+  byId('board').hidden=true;
+  if(window.scrollY>0&&!debug.open)window.scrollTo(0,0);
+  byId('board').replaceChildren(document.createElement('b'),document.createElement('div'));
+  byId('suggest').disabled=false;
   byId('counter').replaceChildren(label);
   document.querySelectorAll('.progress span').forEach((segment,k)=>{
-    segment.className=k<index?'done':k===index?'now':'';
+    segment.className=k<index%10?'done':k===index%10?'now':'';
   });
-  renderStaff(byId('staff'),q.note.pitch,{width:264,height:145,staveY:23});
+  staffWindow();
   snapshot.textContent='';
   feedback();
   diagnostics.textContent='';
@@ -94,37 +183,64 @@ function draw(){
 function advance(){
   clearTimeout(timer);
   timer=null;
-  if(++index===10){
+  if(!current().skipped)correct++;
+  if(current().skipped||current().events.some(e=>e.valid&&!e.right))mistakes.add(targetName(current().note));
+  index++;
+  if(index%10===0)saveCompleted();
+  if(index===questions.length-1){
+    const next=deck(selection);
+    if(next[0].note.key===questions[index].note.key)next.push(next.shift());
+    questions.push(...next);
+  }
+  if(index>=310 && checkpoint>=10){
+    const removed=questions.splice(0,10);
+    const data=report(removed,'',rates,rangeName,prior);
+    prior={...data.counts,total:prior.total+10};
+    index-=10;
+    checkpoint-=10;
+  }
+  active?.listener?.reset();
+  draw();
+}
+
+function finish(){
+    if(finished)return;
     stop();
+    if(!index){location.replace('./');return;}
+    const saved=saveCompleted();
+    finished=true;
+    questions.length=index;
     for(const id of ['controls','play'])byId(id).hidden=true;
     debug.hidden=true;
-    const data=report(questions,device(navigator.userAgent,navigator.maxTouchPoints),rates,rangeName);
+    const data=report(questions,device(navigator.userAgent,navigator.maxTouchPoints),rates,rangeName,prior);
     byId('results').hidden=false;
     byId('summary').textContent=data.summary;
     const {first,retry,skip:skipped,miss,timeout}=data.counts;
     byId('stats').innerHTML=[['首次正确',first],['重试后正确',retry],['跳过',skipped]]
       .map(([label,count])=>'<div><b>'+count+'</b><p>'+label+'</p></div>').join('');
-    const saved=savePlaying(finishSet(loadPlaying(),questions,data.counts,rangeName));
-    const revisit=[...new Set(questions.filter(q=>q.skipped||q.events.some(e=>e.valid&&!e.right)).map(q=>targetName(q.note)))];
+    document.querySelector('#results h1').textContent='完成 '+(prior.total+index)+' 题 · 答对 '+correct;
+    const revisit=[...mistakes];
     byId('recap').textContent=(revisit.length?'值得再练 · '+revisit.join('、'):'本组全部首次答对')+(saved?'':' · 本机保存失败');
     byId('retryRow').hidden=!saved||!loadPlaying().review.length;
     byId('ungraded').textContent='未判分 '+(miss+timeout)+' 次 · 不扣分';
     byId('counts').textContent='未稳定识别 '+miss+' 次 · 超时 '+timeout+' 次';
     byId('report').value=data.text;
     window.scrollTo(0,0);
-    return;
-  }
-  // Reset only the attack window. Listener retains its calibration samples.
-  active?.listener?.reset();
-  draw();
 }
+byId('end').onclick=finish;
+byId('back').onclick=e=>{
+  if(questions&&!finished){e.preventDefault();finish();}
+};
 
 skip.onclick=()=>{
   if(!active?.listener || timer!==null)return;
   current().skipped=true;
   advance();
 };
-byId('again').onclick=()=>location.replace('./');
+byId('again').onclick=()=>{
+  if(selection.review)return byId('repeat').click();
+  location.replace('./?level='+(route?.id||'free')+'&mode='+selection.mode+'&strings='+selection.strings.join('')+'&frets='+selection.frets.join(''));
+};
 byId('repeat').onclick=()=>{location.hash='review';location.reload();};
 byId('copy').onclick=async()=>{
   const field=byId('report');
@@ -247,7 +363,9 @@ async function start(testing=false) {
     byId('intro').hidden=true;
     byId('play').hidden=false;
     skip.hidden=false;
-    byId('tip').textContent='答对后停留 1.5 秒，自动进入下一题';
+    byId('end').hidden=byId('suggest').hidden=false;
+    document.querySelector('header strong').textContent=route?rangeName:selection.review?'错音复习':'自由练习';
+    byId('tip').textContent='弹中间高亮的音 · 答对后自动前进';
     byId('history').hidden=true;
     questions??=deck(selection);
     rates.add(session.ctx.sampleRate);
@@ -276,16 +394,23 @@ toggle.onclick=()=>{
   else start();
 };
 document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
-window.addEventListener('pagehide', () => stop());
+window.addEventListener('pagehide', () => {stop();saveCompleted();});
 document.addEventListener('freeze', () => stop());
 
 toggle.disabled=true;
-updateSelection();
+const params=new URLSearchParams(location.search);
+const selected=routes.find(r=>r.id===params.get('level'));
+if(selected)choose(selected.config,selected);
+else if(params.get('level')==='free' && Object.hasOwn(modeLabel,params.get('mode')) &&
+  /^[1-6]{1,6}$/.test(params.get('strings'))&&/^[0-3]{1,4}$/.test(params.get('frets'))){
+  choose({mode:params.get('mode'),strings:[...params.get('strings')].map(Number),frets:[...params.get('frets')].map(Number)});
+  byId('scope').open=true;
+}else updateSelection();
 if(location.hash==='#review'){
   history.replaceState(null,'',location.pathname);
   if(progress.review.length)byId('review').click();
 }
-ensureStaffFonts().then(()=>{fontsReady=true;toggle.disabled=!byId("empty").hidden;});
+ensureStaffFonts().then(()=>{fontsReady=true;buildRoutes();updateSelection();});
 const options={...defaults};
 function configure() {
   options.rise=Number(byId('rise').value);
@@ -374,10 +499,12 @@ function monitor(session,track) {
 
     if(attempt.right){
       feedback('✓ '+targetName(note),'right');
-      show(index===9?'答对了 · 本组完成':'答对了 · 即将进入下一题',index===9?'即将显示本组结果':'请先止弦，等新谱面出现再弹');
+      show('答对了 · 即将进入下一题','请先止弦，等新谱面出现再弹');
+      byId('suggest').disabled=true;
       skip.disabled=true;
       timer=setTimeout(advance,1500);
     }else{
+      suggest();
       if(attempt.sameNote){
         feedback(targetName(note)+' 音准偏'+(attempt.offset<0?'低':'高'),'pitch');
         show('请先止弦','检查调音和按弦，再试一次');

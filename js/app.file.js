@@ -1300,13 +1300,17 @@ function resetProgress() {
 
 const PLAYING_STORE='gsf:playing:v1';
 function normalizePlaying(raw){
-  const value={version:1,played:[],review:[],history:[]};
+  const value={version:1,played:[],review:[],history:[],levels:{}};
   if(!raw || raw.version!==1)return value;
   for(const key of ['played','review']){
     if(Array.isArray(raw[key]))value[key]=[...new Set(raw[key].filter(k=>typeof k==='string' && /^s[1-6]f[0-3]$/.test(k)))];
   }
+  for(const [id,keys] of Object.entries(raw.levels||{})){
+    if(/^0[1-7]$/.test(id)&&Array.isArray(keys))
+      value.levels[id]=value.played.filter(key=>keys.includes(key));
+  }
   if(Array.isArray(raw.history))value.history=raw.history.filter(h=>h && Number.isFinite(h.at) &&
-    [h.first,h.retry,h.skip].every(n=>Number.isInteger(n)&&n>=0)&&h.first+h.retry+h.skip===10)
+    [h.first,h.retry,h.skip].every(n=>Number.isInteger(n)&&n>=0)&&h.first+h.retry+h.skip>0&&h.first+h.retry+h.skip<=10)
     .slice(-30).map(({at,first,retry,skip,label})=>({at,first,retry,skip,label:String(label||'').slice(0,80)}));
   return value;
 }

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {deck,pool,record,finishSet,targetName} from '../../listen/session.js';
+import {routes,deck,pool,record,finishSet,targetName} from '../../listen/session.js';
 import * as s from '../../js/storage.js';
 import {defaults} from '../../pitch/listener.js';
 const all=pool({mode:'all'});
@@ -38,3 +38,15 @@ delete backup.playing;
 s.applySnapshot(s.parseSnapshot(backup));
 assert.deepEqual(s.loadPlaying(),saved);
 console.log('PASS positions, spelling, octave, boundaries, records, backup');
+
+assert.deepEqual(routes.map(r=>pool(r.config).length),[6,8,9,17,7,7,24]);
+const sharp=deck({mode:'sharp'})[0];
+sharp.events.push({valid:true,right:true});
+const partial=finishSet(s.loadPlaying(),[sharp],{first:1,retry:0,skip:0},'升号专项','05');
+s.savePlaying(partial);
+assert.deepEqual(s.loadPlaying().levels,{'05':[sharp.note.key]});
+assert.equal(s.loadPlaying().history.at(-1).first,1);
+const nextBackup=s.exportSnapshot({},s.createProgress());
+s.clearAllData();
+s.applySnapshot(s.parseSnapshot(nextBackup));
+assert.deepEqual(s.loadPlaying(),partial);

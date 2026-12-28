@@ -4,7 +4,7 @@ import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {extname} from 'node:path';
 let root=process.env.OLD_DIST;
-assert.ok(root,'Set OLD_DIST to a static build of ede1d19');
+assert.ok(root,'Set OLD_DIST to a static build of 40a67dc');
 const server=createServer(async(req,res)=>{
   let path=new URL(req.url,'http://localhost').pathname;
   if(path.endsWith('/'))path+='index.html';
@@ -28,9 +28,10 @@ try{
    s.recordNoteAnswer(progress,'w71',false);
    s.saveProgress(progress);
    s.saveDuetCompletion(s.loadClassical(),progress);
+   s.savePlaying({version:1,played:["s1f0"],review:["s2f1"],history:[{first:8,retry:1,skip:1,label:"自然音",at:Date.now()}]});
    return JSON.stringify(Object.entries(localStorage).sort());
  });
- assert.equal(await p.locator('a[href="./listen/"]').count(),0);
+ await p.click('button.path');await p.waitForSelector(".home-screen");
  await p.reload();
  await p.waitForSelector('.home-screen');
  root='dist';
@@ -41,6 +42,7 @@ try{
  await p.context().setOffline(true);
  await p.click('a[href="./listen/"]');
  await p.waitForFunction(()=>document.querySelector('#toggle')?.disabled===false);
+ await p.waitForSelector('[data-route="07"]');assert.match(await p.textContent("#played"),/已练 1 /);
  assert.equal(await p.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),seed);
  console.log('PASS SW upgrade + offline first entry + seeded old progress');
 }finally{await browser.close();server.close();}
