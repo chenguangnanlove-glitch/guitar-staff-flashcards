@@ -1,4 +1,4 @@
-const cacheName='pitch-check-step1-v1';
+const cacheName='pitch-check-noise-v1';
 const files=['./','./listener.js','./page.js','./vendor/pitchy-4.1.0.js','./vendor/fft-4.0.4.js',
   '../js/staff.js','../js/levels.js','../js/music.js','../vendor/vexflow.js'];
 const urls=new Set(files.map(path=>new URL(path,self.location.href).href));

@@ -139,7 +139,7 @@ function monitor(session,track) {
   session.source=ctx.createMediaStreamSource(session.stream);
   session.source.connect(analyser);
   const data=new Float32Array(listener.size);
-  let previous=-Infinity;
+  let previous=-Infinity, clearAt=Infinity;
   let lastInput=performance.now();
   function read(now) {
     if (active!==session) return;
@@ -160,19 +160,26 @@ function monitor(session,track) {
     const f=listener.frame(data,now,options);
     const deviation=hz=>signed(cents(hz,target.actualMidi))+' 音分';
     level(Math.max(0,Math.min(100,Math.round((f.db+90)*100/84))));
-    const live=f.hz?nameOf(f.hz)+' · '+f.hz.toFixed(1)+' Hz · '+deviation(f.hz):'— Hz · — 音分';
-    diagnostics.textContent=live+'\n清晰度 '+f.clarity.toFixed(2)+' · '+ctx.sampleRate+' Hz\n音量 '+Math.round(f.db)+' dBFS · 底噪 '+Math.round(f.floor)+' dBFS';
+    const live=f.hz>=140?nameOf(f.hz)+' · '+f.hz.toFixed(1)+' Hz · '+deviation(f.hz):'— Hz · — 音分';
+    diagnostics.textContent=live+'\n清晰度 '+f.clarity.toFixed(2)+' · '+ctx.sampleRate+' Hz\n音量 '+Math.round(f.db)+' dBFS · 底噪 '+Math.round(f.floor)+' dBFS · 高出背景 '+Math.max(0,Math.round(f.snr))+' dB';
     if(f.db>-115) lastInput=now;
     show(now-lastInput>2000?'已授权，暂无有效输入':f.state,
-      f.hz ? '实时 '+nameOf(f.hz)+'　'+deviation(f.hz) : '请一次只弹一个音');
+      f.noisy ? '暂停片刻，先止弦再重弹' : f.hz>=140 ? '实时 '+nameOf(f.hz)+'　'+deviation(f.hz) : '请一次只弹一个音');
+    if(now>=clearAt || f.noisy || listener.attack!==null) {
+      verdict.className='';
+      verdict.textContent='';
+      clearAt=Infinity;
+    }
     if(f.result) {
+      clearAt=now+1350;
       const right=matches(f.result,target.actualMidi);
       verdict.className=right?'right':'wrong';
       verdict.textContent=(right?'✓ 弹对了':'✕ 未达标')+' · '+nameOf(f.result)+' → '+spellPitch(target.actualMidi).fullName+' · '+deviation(f.result);
     } else if(f.missed) {
+      clearAt=now+1350;
       verdict.className='';
       verdict.textContent='未听清，请止弦后再弹';
-    } else if(listener.attack!==null) verdict.textContent='';
+    }
   }
   session.frame=requestAnimationFrame(read);
 }

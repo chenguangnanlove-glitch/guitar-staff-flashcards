@@ -48,6 +48,10 @@ try {
   await p.evaluate(()=>play(196));
   await p.waitForSelector('#verdict.right');
   console.log(await p.textContent('#verdict'),await p.textContent('#diagnostics'));
+  await p.waitForTimeout(1500);
+  assert.equal(await p.textContent('#verdict'),'');
+  await p.evaluate(()=>play(196));
+  await p.waitForSelector('#verdict.right');
   await p.locator('#notes button').last().click();
   await p.waitForTimeout(1600);
   assert.equal(await p.textContent('#verdict'),'');
