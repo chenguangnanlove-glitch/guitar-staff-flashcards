@@ -36,6 +36,7 @@ try{
  root='dist';
  await p.evaluate(async()=>{const r=await navigator.serviceWorker.ready;await r.update()});
  await p.getByText('刷新',{exact:true}).click({timeout:10000});
+ await p.click('#app-bar [data-action=back]');
  await p.waitForSelector('a[href="./listen/"]');
  await p.context().setOffline(true);
  await p.click('a[href="./listen/"]');

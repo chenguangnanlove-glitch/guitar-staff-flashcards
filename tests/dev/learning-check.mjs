@@ -63,7 +63,7 @@ page.on('console', (message) => {
   if (message.type() === 'error') errors.push(`console: ${message.text()}`);
 });
 
-await page.goto(`${ORIGIN}/?e2e=1`, { waitUntil: 'networkidle' });
+await page.goto(`${ORIGIN}/?e2e=1#/`, { waitUntil: 'networkidle' });
 await page.waitForSelector('.home-screen');
 await page.locator("#skip").click();
 

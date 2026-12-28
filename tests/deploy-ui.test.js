@@ -74,7 +74,7 @@ await sleep(150);
 test('生产域名：首页副标题用「唱名」，看谱弹奏作为独立入口', () => {
   const subtitle = document.querySelector('.app-bar__subtitle').textContent;
   assert.equal(subtitle, '读谱 · 唱名 · 找位置');
-  assert.equal(document.querySelector('#view a[href="./listen/"]').textContent,'看谱弹奏');
+  assert.equal(document.querySelector('.app-bar__title').textContent,'识谱练习');
   assert.ok(!document.querySelector('.hero').textContent.includes('听音'));
 });
 

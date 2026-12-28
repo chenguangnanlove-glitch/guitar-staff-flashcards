@@ -2378,3 +2378,14 @@ body.nav-hidden .snackbar.is-visible {
   .duet-ref .duet-legend { padding-block:5px; gap:2px; }
   .duet-ref:has([data-action=duet-start]) small { display:none; }
 }
+
+.paths{display:grid;gap:18px;padding-top:16px}
+.paths .path{padding:22px;display:grid;grid-template-columns:1fr auto;align-items:center;gap:14px 6px;min-height:clamp(176px,26svh,236px);border:0;border-radius:26px;background:var(--primary-container);color:var(--on-primary-container);text-align:left;font:inherit;text-decoration:none}
+.paths a.path{background:#fbefd4;color:#59441e}
+.path strong{font-size:clamp(23px,6vw,30px);display:block;margin-bottom:6px}
+.path>svg:first-of-type,.path>img{width:62px;height:62px;justify-self:center}
+.path>svg:last-of-type{justify-self:end;background:#fff;padding:8px;width:38px;height:38px;border-radius:50%}
+.path progress{grid-column:1/-1;width:100%;height:10px;accent-color:var(--primary)}
+.paths p{text-align:center;color:var(--text-muted)}
+.reading-log{padding:16px;background:white;border-radius:18px;margin-top:16px}
+.reading-log summary{cursor:pointer;font-weight:bold}

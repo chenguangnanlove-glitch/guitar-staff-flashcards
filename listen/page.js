@@ -1,24 +1,75 @@
 import {renderStaff,ensureStaffFonts} from '../js/staff.js';
 import {Listener,defaults} from '../pitch/listener.js';
-import {deck,device,name,record,report} from './session.js';
+import {deck,device,name,record,report,pool,targetName,finishSet} from './session.js';
 import {applyTheme} from '../js/theme.js';
-import {loadSettings} from '../js/storage.js';
+import {loadSettings,loadPlaying,savePlaying} from '../js/storage.js';
 
 applyTheme(loadSettings().primaryColor);
 const byId=id=>document.getElementById(id);
 const diagnostics=byId('diagnostics'), verdict=byId('verdict');
 const skip=byId('skip'), snapshot=byId('snapshot');
 const rates=new Set();
-let questions, range='mixed', rangeName='全六弦';
-for(const option of document.querySelectorAll('[data-range]')){
-  option.onclick=()=>{
-    if(active?.testing)stop();
-    range=option.dataset.range;
-    rangeName=option.textContent;
-    byId('rangeLabel').textContent=({upper:'1–3 弦',lower:'4–6 弦',mixed:'全六弦'})[range]+' · 0–3 品';
-    for(const button of option.parentElement.children)button.setAttribute('aria-pressed',button===option);
-  };
+let questions,rangeName,fontsReady=false;
+const allStrings=[1,2,3,4,5,6];
+const groups={upper:[1,2,3],lower:[4,5,6],mixed:allStrings};
+const selection={strings:allStrings,frets:[0,1,2,3],mode:'natural'};
+const progress=loadPlaying();
+const modeLabel={natural:'自然音',all:'混合',sharp:'升号',flat:'降号'};
+function updateSelection(){
+  if(active&&!questions)stop();
+  const {strings,frets,mode,review}=selection;
+  const equal=list=>list.join()===strings.join();
+  const label=equal(allStrings)?'全六弦':equal(groups.upper)?'上三弦':equal(groups.lower)?'下三弦':strings.join('、')+' 弦';
+  const scope=label+' · '+(frets.length===4?'0–3 品':frets.join('、')+' 品');
+  rangeName=review?'错音复习':modeLabel[mode]+' · '+scope;
+  byId('choice').textContent=scope;
+  byId('rangeLabel').textContent=review?'错音复习':scope;
+  byId('spell').hidden=mode==='natural'||!!review;
+  for(const b of document.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',!review &&
+    (b.closest('.modes') && b.dataset.mode==='all'?mode!=='natural':mode===b.dataset.mode));
+  for(const b of document.querySelectorAll('[data-range]'))b.setAttribute('aria-pressed',equal(groups[b.dataset.range]));
+  for(const b of document.querySelectorAll('[data-set]'))b.setAttribute('aria-pressed',selection[b.dataset.set].includes(+b.value));
+  byId('empty').hidden=pool(selection).length>0;
+  toggle.disabled=!fontsReady||!byId('empty').hidden;
+  buttonLabel.textContent=review?'开始复习':'开始练习';
+  byId('review').textContent=review?'退出复习':'复习错音 · '+progress.review.length+' 个';
 }
+function choose(values){
+  delete selection.review;
+  Object.assign(selection,values);
+  updateSelection();
+}
+for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>choose({mode:b.dataset.mode});
+for(const b of document.querySelectorAll('[data-range]'))b.onclick=()=>choose({strings:groups[b.dataset.range]});
+for(const [key,list] of [['strings',allStrings],['frets',[0,1,2,3]]]){
+  for(const value of list){
+    const b=document.createElement('button');
+    b.dataset.set=key;
+    b.value=value;
+    b.textContent=value===0?'空弦':value+(key==='strings'?'弦':'品');
+    b.onclick=()=>{
+      const old=selection[key];
+      const next=old.length===list.length?[value]:old.includes(value)?old.filter(v=>v!==value):[...old,value].sort();
+      choose({[key]:next.length?next:list});
+    };
+    byId(key).append(b);
+  }
+}
+byId('openStrings').onclick=()=>choose({strings:allStrings,frets:[0],mode:'natural'});
+byId('review').disabled=!progress.review.length;
+byId('review').onclick=()=>{
+  choose(selection.review?{}:{strings:allStrings,frets:[0,1,2,3],review:progress.review});
+  byId('history').open=false;
+  toggle.focus();
+};
+for(const h of [...progress.history].reverse()){
+  const row=document.createElement('p');
+  row.textContent=new Date(h.at).toLocaleDateString()+' · '+h.label+' · 首次正确 '+h.first+'，重试 '+h.retry+'，跳过 '+h.skip;
+  byId('log').append(row);
+}
+if(!progress.history.length)byId('log').textContent='完成一组后，这里会显示最近 30 组记录。';
+byId('played').textContent='已练 '+progress.played.length+' / 24 个音';
+byId('mastery').value=progress.played.length;
 let index=0, timer=null, lastTick=null, armed=false;
 const current=()=>questions[index];
 
@@ -46,14 +97,18 @@ function advance(){
   if(++index===10){
     stop();
     for(const id of ['controls','play'])byId(id).hidden=true;
-    document.querySelector('details').hidden=true;
+    debug.hidden=true;
     const data=report(questions,device(navigator.userAgent,navigator.maxTouchPoints),rates,rangeName);
     byId('results').hidden=false;
     byId('summary').textContent=data.summary;
     const {first,retry,skip:skipped,miss,timeout}=data.counts;
     byId('stats').innerHTML=[['首次正确',first],['重试后正确',retry],['跳过',skipped]]
       .map(([label,count])=>'<div><b>'+count+'</b><p>'+label+'</p></div>').join('');
-    byId('ungraded').textContent=(miss+timeout)+' 次';
+    const saved=savePlaying(finishSet(loadPlaying(),questions,data.counts,rangeName));
+    const revisit=[...new Set(questions.filter(q=>q.skipped||q.events.some(e=>e.valid&&!e.right)).map(q=>targetName(q.note)))];
+    byId('recap').textContent=(revisit.length?'值得再练 · '+revisit.join('、'):'本组全部首次答对')+(saved?'':' · 本机保存失败');
+    byId('retryRow').hidden=!saved||!loadPlaying().review.length;
+    byId('ungraded').textContent='未判分 '+(miss+timeout)+' 次 · 不扣分';
     byId('counts').textContent='未稳定识别 '+miss+' 次 · 超时 '+timeout+' 次';
     byId('report').value=data.text;
     window.scrollTo(0,0);
@@ -69,7 +124,8 @@ skip.onclick=()=>{
   current().skipped=true;
   advance();
 };
-byId('again').onclick=()=>location.reload();
+byId('again').onclick=()=>location.replace('./');
+byId('repeat').onclick=()=>{location.hash='review';location.reload();};
 byId('copy').onclick=async()=>{
   const field=byId('report');
   try{
@@ -192,7 +248,8 @@ async function start(testing=false) {
     byId('play').hidden=false;
     skip.hidden=false;
     byId('tip').textContent='答对后停留 1.5 秒，自动进入下一题';
-    questions??=deck(range);
+    byId('history').hidden=true;
+    questions??=deck(selection);
     rates.add(session.ctx.sampleRate);
     draw();
     window.scrollTo(0,0);
@@ -223,7 +280,12 @@ window.addEventListener('pagehide', () => stop());
 document.addEventListener('freeze', () => stop());
 
 toggle.disabled=true;
-ensureStaffFonts().then(()=>{toggle.disabled=false;});
+updateSelection();
+if(location.hash==='#review'){
+  history.replaceState(null,'',location.pathname);
+  if(progress.review.length)byId('review').click();
+}
+ensureStaffFonts().then(()=>{fontsReady=true;toggle.disabled=!byId("empty").hidden;});
 const options={...defaults};
 function configure() {
   options.rise=Number(byId('rise').value);
@@ -243,7 +305,7 @@ configure();
 
 function monitor(session,track) {
   const ctx=session.ctx;
-  const listener=session.listener=new Listener(ctx.sampleRate,range!=='upper');
+  const listener=session.listener=new Listener(ctx.sampleRate,selection.strings.some(n=>n>3));
   const analyser=ctx.createAnalyser();
   analyser.fftSize=listener.size;
   session.source=ctx.createMediaStreamSource(session.stream);
@@ -303,7 +365,7 @@ function monitor(session,track) {
     const attempt=record(q,f,options,ctx.sampleRate);
     snapshot.textContent='最近一次 · '+attempt.description;
     if(!attempt.valid){
-      feedback(f.timeout?'超时，可继续弹':f.noisy?'环境声较大，不计错':'这次没听清，不计错','missed');
+      feedback(f.noisy?'环境声较大':'请再弹一次','missed');
       show('准备好后再弹','没听清不扣分');
       return;
     }
@@ -311,16 +373,16 @@ function monitor(session,track) {
     const position=note.string+' 弦'+(note.fret?' '+note.fret+' 品':'空弦');
 
     if(attempt.right){
-      feedback('✓ '+name(note.actualMidi),'right');
+      feedback('✓ '+targetName(note),'right');
       show(index===9?'答对了 · 本组完成':'答对了 · 即将进入下一题',index===9?'即将显示本组结果':'请先止弦，等新谱面出现再弹');
       skip.disabled=true;
       timer=setTimeout(advance,1500);
     }else{
       if(attempt.sameNote){
-        feedback(name(note.actualMidi)+' 音准偏'+(attempt.offset<0?'低':'高'),'pitch');
+        feedback(targetName(note)+' 音准偏'+(attempt.offset<0?'低':'高'),'pitch');
         show('请先止弦','检查调音和按弦，再试一次');
       }else{
-        feedback('听到 '+attempt.detected.split(' ')[0]+'，目标是 '+name(note.actualMidi),'wrong');
+        feedback('听到 '+attempt.detected.split(' ')[0]+'，目标是 '+targetName(note),'wrong');
         show('请先止弦','试试 '+position+'，再弹一次');
       }
     }

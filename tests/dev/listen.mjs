@@ -56,7 +56,7 @@ try {
   const click=s=>p.locator(s).click();
   const state=async t=>p.waitForFunction(text=>document.querySelector('#state').textContent.includes(text),t);
   const off=()=>p.evaluate(()=>stream.getTracks().every(t=>t.readyState==='ended'));
-  const store=()=>p.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+  const store=()=>p.evaluate(()=>JSON.stringify(Object.entries(localStorage).filter(([k])=>k!=='gsf:playing:v1').sort()));
   assert.equal((await p.goto(url,{timeout:70000})).status(),200);
   await click('#skip');
   await p.evaluate(()=>navigator.serviceWorker.ready);
@@ -64,8 +64,10 @@ try {
   for(const width of [310,320,360,390,412]){
     await p.setViewportSize({width,height:width<390?640:844});
     await p.waitForTimeout(150);
-    assert.ok(await p.evaluate(s=>document.querySelector(s).getBoundingClientRect().bottom<=document.querySelector('#bottom-nav').getBoundingClientRect().top+1,entry),'entry '+width);
+    assert.ok(await p.evaluate(s=>document.querySelector(s).getBoundingClientRect().bottom<=innerHeight,entry),'entry '+width);
   }
+  await click('button.path');await p.waitForSelector('.home-screen');
+  await click('[data-action=back]');await p.waitForSelector(entry);
   const before=await store();
   await click(entry);
   await p.waitForSelector('#intro');
@@ -191,9 +193,14 @@ try {
   await click('#copy');
   assert.ok(await p.evaluate(()=>document.querySelector('#report').selectionEnd===document.querySelector('#report').value.length));
   assert.equal(await store(),before);
+  const saved=await p.evaluate(()=>JSON.parse(localStorage.getItem('gsf:playing:v1')));
+  assert.equal(saved.history.length,1);
+  assert.equal(saved.played.length,9);
+  assert.equal(saved.review.length,2);
   await ctx.setOffline(true);
-  await p.reload();await click('[data-range=lower]');await click('#toggle');await state('等待新拨弦');
-  await p.waitForFunction(()=>document.querySelector('#verdict').textContent.includes('超时'),null,{timeout:22000});
+  await click('#repeat');await p.waitForFunction(()=>document.querySelector('#toggle span')?.textContent==='开始复习');
+  await click('#scope summary');await click('[data-range=lower]');await click('#toggle');await state('等待新拨弦');
+  await p.waitForFunction(()=>document.querySelector('#snapshot').textContent.includes('超时'),null,{timeout:22000});
   await click('#toggle');assert.ok(await off());
   await click('header a');await p.waitForSelector(entry);
   assert.deepEqual(errors,[]);

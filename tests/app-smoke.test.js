@@ -79,7 +79,7 @@ test('首页显示关卡及进度，移除示例谱表', () => {
   assert.ok(view.querySelector('.hero'));
   assert.ok(view.querySelector('.level-card[data-level="p1-upper"]'));
   assert.equal(document.querySelector('#hero-staff'), null);
-  assert.ok(document.querySelector('#app-bar').textContent.includes('吉他五线谱闪卡'));
+  assert.ok(document.querySelector('#app-bar').textContent.includes('识谱练习'));
   assert.equal(document.querySelector('#bottom-nav').hidden, false);
 });
 

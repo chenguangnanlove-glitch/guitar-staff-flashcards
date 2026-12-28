@@ -405,7 +405,23 @@ export function resetProgress() {
   return fresh;
 }
 
+const PLAYING_STORE='gsf:playing:v1';
+function normalizePlaying(raw){
+  const value={version:1,played:[],review:[],history:[]};
+  if(!raw || raw.version!==1)return value;
+  for(const key of ['played','review']){
+    if(Array.isArray(raw[key]))value[key]=[...new Set(raw[key].filter(k=>typeof k==='string' && /^s[1-6]f[0-3]$/.test(k)))];
+  }
+  if(Array.isArray(raw.history))value.history=raw.history.filter(h=>h && Number.isFinite(h.at) &&
+    [h.first,h.retry,h.skip].every(n=>Number.isInteger(n)&&n>=0)&&h.first+h.retry+h.skip===10)
+    .slice(-30).map(({at,first,retry,skip,label})=>({at,first,retry,skip,label:String(label||'').slice(0,80)}));
+  return value;
+}
+export function loadPlaying(){return normalizePlaying(readJSON(PLAYING_STORE,null));}
+export function savePlaying(value){return writeJSON(PLAYING_STORE,normalizePlaying(value));}
+
 export function clearAllData() {
+  try{backend().removeItem(PLAYING_STORE);}catch{}
   try {
     backend().removeItem(CLASSICAL_STORE);
     backend().removeItem(STORAGE_KEYS.settings);
@@ -422,6 +438,7 @@ export function exportSnapshot(settings, progress) {
     format: 'gsf-backup',
     formatVersion: 2,
     classical: loadClassical(),
+    playing: loadPlaying(),
     exportedAt: new Date().toISOString(),
     settings: normalizeSettings(settings),
     progress: normalizeProgress(progress),
@@ -458,14 +475,22 @@ export function parseSnapshot(raw) {
     }
   }
   return {
+    playing: data.playing===undefined?null:parsePlaying(data.playing),
     classical: data.classical ? normalizeClassical(data.classical) : null,
     settings: data.settings ? normalizeSettings(data.settings) : null,
     progress,
   };
 }
 
+function parsePlaying(raw){
+  if(raw?.version!==1 || ![raw.played,raw.review,raw.history].every(Array.isArray))throw new Error('弹奏进度格式不正确');
+  const clean=normalizePlaying(raw);
+  if(['played','review','history'].some(k=>clean[k].length!==raw[k].length))throw new Error('弹奏记录不完整');
+  return clean;
+}
 export function applySnapshot(snapshot) {
   const writes = [[STORAGE_KEYS.progress,snapshot.progress]];
+  if (snapshot.playing) writes.push([PLAYING_STORE,snapshot.playing]);
   if (snapshot.settings) writes.push([STORAGE_KEYS.settings,snapshot.settings]);
   if (snapshot.classical) writes.push([CLASSICAL_STORE,snapshot.classical]);
   else {

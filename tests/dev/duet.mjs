@@ -29,6 +29,8 @@ try {
     const card=()=>p.evaluate(()=>window.__gsf.duet.current);
     await p.goto(url);
     await actSkip();
+    if(await el('button.path').count())await clickReading();
+    async function clickReading(){await el('button.path').click();}
     async function actSkip(){await el('#skip').click();}
     assert.equal(await el('.duet-home button:disabled').count(),2);
     await el('.nav-item').last().click();

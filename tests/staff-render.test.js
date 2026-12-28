@@ -116,3 +116,18 @@ test('双音谱面 96 组：同一时刻两个音头，A 和声小调仅 G♯ �
   }
   assert.deepEqual([total,sharps],[96,5]);
 });
+
+test('第一把位七个变化音均按升降记谱绘制',async()=>{
+  const {pool}=await import('../listen/session.js');
+  for(const mode of ['sharp','flat']){
+    const notes=pool({mode});
+    assert.equal(notes.length,7);
+    for(const n of notes){
+      const el=document.createElement('div');
+      const {note}=renderStaff(el,n.pitch,{width:264,height:145,staveY:23});
+      assert.equal(n.pitch.accidental,mode==='flat'?'b':'#');
+      assert.equal(el.querySelector('svg').getAttribute('aria-label'),'五线谱上的一个音符');
+      assert.deepEqual(Array.from(note.getModifiers(),m=>m.type),[n.pitch.accidental]);
+    }
+  }
+});

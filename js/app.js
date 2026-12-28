@@ -38,6 +38,7 @@ import {
   loadProgress,
   loadClassical,
   saveDuetCompletion,
+  loadPlaying,
   loadSettings,
   normalizeSettings,
   parseSnapshot,
@@ -134,6 +135,7 @@ function icon(name) {
 
 function parseRoute() {
   const hash = location.hash || '#/';
+  if(hash==='#/paths')return {name:'paths'};
   if (hash.startsWith('#/quiz/')) {
     try {
       return { name: 'quiz', levelId: decodeURIComponent(hash.slice('#/quiz/'.length)) };
@@ -476,6 +478,24 @@ function goalMarkup() {
     </div>`;
 }
 
+function renderPaths(){
+  renderAppBar({title:'吉他五线谱闪卡',actions:'<button class="icon-btn" data-action="navigate" data-route="#/settings" aria-label="设置">'+icon('settings')+'</button>'});
+  $('#bottom-nav').hidden=true;
+  $('#view').classList.add('view--no-nav');
+  const played=loadPlaying().played.length;
+  const passed=LEVELS.filter(l=>getLevelStatus(l,state.progress,state.settings).completed).length;
+  $('#view').innerHTML=`<div class="screen paths"><h2>今天练什么？</h2>
+    <button class="path" data-action="navigate" data-route="#/">
+      <span><strong>识谱练习</strong>认音符，找位置</span>${icon('book')}
+      <b>单音已通过 ${passed} / 11 关</b>${icon('arrowRight')}
+      <progress max="11" value="${passed}"></progress></button>
+    <a class="path" href="./listen/">
+      <span><strong>看谱弹奏</strong>看着谱，弹出声音</span>${icon('logo')}
+      <b>第一把位已练 ${played} / 24 个音</b>${icon('arrowRight')}
+      <progress max="24" value="${played}"></progress></a>
+    <p>两种练习，分别记录进度</p></div>`;
+}
+
 function renderHome() {
   const overall = getOverallMastery(state.progress, state.settings);
   const unlockedLevels = LEVELS.filter((level) => (
@@ -486,9 +506,9 @@ function renderHome() {
   )) || unlockedLevels[unlockedLevels.length - 1] || LEVELS[0];
 
   renderAppBar({
-    title: '吉他五线谱闪卡',
+    title: '识谱练习',
     subtitle: '读谱 · 唱名 · 找位置',
-    back: false,
+    back: location.protocol!=='file:',
     actions: `<button class="icon-btn" data-action="navigate" data-route="#/settings" aria-label="设置">${icon('settings')}</button>`,
   });
   renderBottomNav('home');
@@ -554,7 +574,7 @@ function renderHome() {
         ${expanded?primary:''}
       </section>
       ${focusCard}
-      ${location.protocol==="file:"?"":'<a class="btn btn--tonal btn--block" href="./listen/">看谱弹奏</a>'}
+
       ${!single?installButton:''}
       <section class="section" id="single-levels" ${single?'':'hidden'}>
 
@@ -580,6 +600,7 @@ function renderHome() {
         <strong>解锁规则：</strong>所有音达到 ${MASTERY_LEVEL} 级，且最近一组答对至少 90%，解锁下一关。也可在设置 → 练习偏好中全部解锁。
       </div>
 
+      <details class="reading-log"><summary>练习历史</summary>${state.progress.history.slice().reverse().map(h=>`<p>${new Date(h.at).toLocaleDateString()} · ${esc(LEVELS.find(l=>l.id===h.levelId)?.title||"复习")} · ${Math.round(h.accuracy*100)}%</p>`).join("")||"暂无记录"}</details>
       ${renderAuthorLine('home-author')}
     </div>`;
 
@@ -828,7 +849,7 @@ function renderSettings() {
           <button class="btn btn--outline" data-action="reset-progress">${icon('refresh')} 重置学习进度</button>
           <button class="btn btn--danger" data-action="clear-all">${icon('trash')} 清除全部数据</button>
         </div>
-        <p class="settings-hint">备份是一个 JSON 文件，包含设置与全部熟练度。换手机或清缓存前导出一份，导入会覆盖当前进度。</p>
+        <p class="settings-hint">备份是一个 JSON 文件，包含设置、识谱与看谱弹奏记录。换手机或清缓存前导出一份，导入会覆盖当前进度。</p>
       </section>
       ${renderPhoneSection()}
       <section class="settings-section">
@@ -1556,7 +1577,9 @@ function render({ scrollToTop = false, preserveScroll = false, focusView = false
   $('#view').classList.remove('view--no-nav');
   $('#view').classList.toggle('view--no-enter', preserveScroll);
 
-  if (route.name === 'duet') {
+  if(route.name==='paths'){
+    renderPaths();
+  } else if (route.name === 'duet') {
     renderDuet(route.key);
   } else if (route.name === 'quiz') {
     renderQuiz();
@@ -1705,6 +1728,7 @@ async function updateSetting(key, value) {
 }
 
 function handleBack() {
+  if(state.route.name==='home')return navigate('#/paths');
   const route = parseRoute();
   if (route.name === 'quiz') {
     requestLeaveQuiz('#/');
@@ -1841,7 +1865,7 @@ function onClick(event) {
   if (action === 'reset-progress') {
     showDialog({
       title: '重置学习进度？',
-      body: '会清除双音进度、所有音符熟练度、关卡完成度和本机统计，但保留设置。',
+      body: '仅重置识谱的单音、双音、关卡和统计。保留看谱弹奏与设置。',
       confirmLabel: '重置',
       cancelLabel: '取消',
       danger: true,
@@ -1944,7 +1968,7 @@ async function importBackup(input) {
 
   const ok = await showDialog({
     title: '导入这份备份？',
-    body: `包含 ${noteCount} 个音的熟练度${positionCount ? `、${positionCount} 个指板位置` : ''}。${snapshot.classical?"将覆盖单音与双音进度":"旧备份将保留本机双音记录"}。导入会覆盖当前单音进度${snapshot.settings ? '和设置' : ''}，无法撤销。`,
+    body: `包含 ${noteCount} 个音的熟练度${positionCount ? `、${positionCount} 个指板位置` : ''}。${snapshot.classical?"将覆盖单音与双音进度":"旧备份将保留本机双音记录"}。${snapshot.playing?"覆盖看谱弹奏记录":"保留本机看谱弹奏记录"}。导入会覆盖当前单音进度${snapshot.settings ? '和设置' : ''}，无法撤销。`,
     confirmLabel: '覆盖导入',
     cancelLabel: '取消',
     danger: true,
@@ -2203,7 +2227,8 @@ async function boot() {
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('beforeunload', onBeforeUnload);
 
-  if (!location.hash) history.replaceState(null, '', '#/');
+  if (!location.hash) history.replaceState(null, '', location.protocol==='file:'?'#/':'#/paths');
+  window.addEventListener('pageshow',e=>{if(e.persisted && state.route.name==='paths')renderPaths();});
 
   await ensureStaffFonts();
   state.route = parseRoute();

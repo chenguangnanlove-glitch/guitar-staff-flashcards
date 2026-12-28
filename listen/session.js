@@ -1,26 +1,55 @@
-import {getLevel,getLevelPool} from '../js/levels.js';
-import {spellPitch} from '../js/music.js';
+import {buildPositions,spellPitch,makeNote} from '../js/music.js';
 import {matches,cents,defaults} from '../pitch/listener.js';
 
-export const name=midi=>spellPitch(midi).fullName;
+export const name=(midi,style)=>spellPitch(midi,style).fullName;
 const seconds=ms=>(ms/1000).toFixed(2)+'秒';
 
-// Draw without replacement, with an equal share of treble and bass.
+const groups={upper:[1,2,3],lower:[4,5,6],mixed:[1,2,3,4,5,6]};
+export function pool({range='mixed',strings=groups[range],frets=[0,1,2,3],mode='natural',review}={}){
+  const notes=buildPositions({strings,frets,accidentalStyle:mode==='flat'?'flat':'sharp'});
+  return notes.filter(n=>review?review.includes(n.key):mode==='all'||n.pitch.isNatural===(mode==='natural'));
+}
 export function deck(range='mixed'){
-  const draw=(notes,n)=>{
-    const bag=[...notes], selected=[];
-    while(selected.length<n){
-      if(!bag.length)bag.push(...notes.filter(note=>note!==selected.at(-1)));
-      selected.push(bag.splice(Math.floor(Math.random()*bag.length),1)[0]);
+  const notes=pool(typeof range==='string'?{range}:range);
+  if(!notes.length)return [];
+  const order=[];
+  while(order.length<10){
+    let bag=[...notes];
+    // Balance the six-string set, never repeat before exhausting a small pool.
+    if(notes.length>10){
+      const take=part=>{
+        while(part.length>5)part.splice(Math.floor(Math.random()*part.length),1);
+        return part;
+      };
+      const subset=[...take(notes.filter(n=>n.string<=3)),...take(notes.filter(n=>n.string>=4))];
+      if(subset.length===10)bag=subset;
     }
-    return selected;
-  };
-  const notes=getLevelPool(getLevel('p1-'+range));
-  const order=range==='mixed' ? draw([
-    ...draw(notes.filter(n=>n.string<=3),5),
-    ...draw(notes.filter(n=>n.string>=4),5)
-  ],10) : draw(notes,10);
-  return order.map(note=>({note,events:[],ms:0}));
+    while(bag.length && order.length<10){
+      let k=Math.floor(Math.random()*bag.length);
+      if(bag[k]===order.at(-1))k=(k+1)%bag.length;
+      order.push(bag.splice(k,1)[0]);
+    }
+  }
+  return order.map(note=>({
+    note:range.mode==='all' && !note.pitch.isNatural && Math.random()<.5
+      ?makeNote(note.string,note.fret,'flat'):note,
+    events:[],ms:0
+  }));
+}
+export const targetName=note=>name(note.actualMidi,note.pitch.accidental==='b'?'flat':'sharp');
+
+export function finishSet(progress,questions,{first,retry,skip},label){
+  const played=new Set(progress.played),review=new Set(progress.review);
+  for(const q of questions){
+    const valid=q.events.filter(e=>e.valid);
+    if(valid.some(e=>e.right))played.add(q.note.key);
+    if(q.skipped||valid.some(e=>!e.right))review.add(q.note.key);
+    else if(valid[0]?.right)review.delete(q.note.key);
+  }
+  progress.played=[...played];
+  progress.review=[...review];
+  progress.history.push({at:Date.now(),first,retry,skip,label});
+  return progress;
 }
 
 export function device(ua,touch){
@@ -40,7 +69,7 @@ export function record(q,f,options,rate){
   const valid=!!f.result;
   const right=valid && matches(hz,midi);
   const offset=hz?cents(hz,midi):null;
-  const detected=hz?name(Math.round(69+12*Math.log2(hz/440)))+' '+hz.toFixed(1)+'Hz':'无可靠音高';
+  const detected=hz?name(Math.round(69+12*Math.log2(hz/440)),q.note.pitch.accidental==='b'?'flat':'sharp')+' '+hz.toFixed(1)+'Hz':'无可靠音高';
   const deviation=hz?(offset>0?'+':'')+offset.toFixed(1)+'音分':'偏差未知';
   const result=valid?(right?'正确':'偏差超限'):'未判分 · '+f.reason;
   const diagnostic='清晰度 '+sample.clarity.toFixed(2)+' · 音量 '+Math.round(sample.db)+' / 底噪 '+Math.round(sample.floor)+' dBFS';
@@ -62,7 +91,7 @@ export function report(questions,system,rates,range="全六弦"){
     const errors=valid.filter(e=>!e.right).length;
     const status=skipped?'跳过':errors?'提示后答对':'首次有效答对';
     return [
-      (i+1)+'. 目标 '+name(note.actualMidi)+' · '+status+' · 总用时 '+seconds(ms),
+      (i+1)+'. 目标 '+targetName(note)+' · '+status+' · 总用时 '+seconds(ms),
       '首次有效 '+(valid.length?seconds(valid[0].ms):'无检测')+' · 超限 '+errors+' · 有效重试 '+Math.max(0,valid.length-1),
       ...events.map((e,j)=>'  '+(j+1)+') '+seconds(e.ms)+' '+e.description),
       ...(skipped?['  '+seconds(ms)+' 跳过']:[])

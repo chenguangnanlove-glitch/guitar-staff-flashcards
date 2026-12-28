@@ -3,8 +3,9 @@ import {Listener,matches,cents} from '../../pitch/listener.js';
 import {getLevelPool,getLevel} from '../../js/levels.js';
 import {makeNote} from '../../js/music.js';
 
-const pool=getLevelPool(getLevel('p1-mixed'));
-assert.deepEqual(pool.map(n=>n.actualMidi).sort(),[40,41,43,45,47,48,50,52,53,55,57,59,60,62,64,65,67]);
+const {pool:positions}=await import('../../listen/session.js');
+const pool=positions({mode:'all'});
+assert.deepEqual(pool.map(n=>n.actualMidi).sort(),[40,41,42,43,45,46,47,48,50,51,52,53,55,56,57,58,59,60,61,62,64,65,66,67]);
 const frequency=midi=>440*2**((midi-69)/12);
 for (const c of [-41,-40,-39,39,40,41]) assert.equal(matches(440*2**(c/1200),69),Math.abs(c)<=40);
 assert.equal(makeNote(2,5).actualMidi,makeNote(1,0).actualMidi);
@@ -43,7 +44,7 @@ for(const rate of [44100,48000,96000]){
       for(const d of [1,12,-12])assert.ok(!matches(results[0],m+d));
     }
   }
-  console.log(rate,'17 notes × normal/weak/strong H2/strong H3 passed');
+  console.log(rate,'24 notes × normal/weak/strong H2/strong H3 passed');
 }
 assert.deepEqual(run(48000,()=>0,30).results,[]);
 assert.deepEqual(run(48000,t=>t<.04?noise():0).results,[]);
@@ -58,7 +59,7 @@ assert.equal(run(48000,one,2,true).results.length,1);
 assert.equal(run(48000,t=>t<.65?one(t):t<1?0:one(t-1),2).results.length,2);
 console.log('PASS pitch boundaries, incorrect notes, octave, same pitch, silence, noise burst, glide, tail, re-pluck');
 
-const low=pool.filter(n=>n.string>=4);
+const low=getLevelPool(getLevel("p1-mixed")).filter(n=>n.string>=4);
 const room=()=>noise()*.00065;
 const fan=t=>.0025*Math.sin(2*Math.PI*55*t)+.00035*Math.sin(2*Math.PI*106*t);
 for(const background of [room,fan]){
