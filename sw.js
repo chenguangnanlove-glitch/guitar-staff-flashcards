@@ -7,6 +7,7 @@ const APP_SHELL = [
   './listen/pair/',
   './listen/pair/page.js',
   './listen/pair/detect.js',
+  './listen/pair/practice.js',
   './listen/page.js',
   './listen/session.js',
   './pitch/listener.js',

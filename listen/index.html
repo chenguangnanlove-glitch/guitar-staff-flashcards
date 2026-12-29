@@ -270,15 +270,29 @@ body:not(.paper):not(.custom) :is(#toggle,#copy){
 body:not(.paper).custom #copy{color:var(--on-primary)}
 body:not(.paper) #results .gold{color:#306a50;background:#e5efe5}
 body:not(.paper) #results a.btn{color:var(--ink);background:var(--sheet);box-shadow:inset 0 0 0 1px #cabda6}
+#pairMenu .ranges{margin:18px 0}
+#pairMenu h2{margin-bottom:6px}
+#pairMenu a,#guideLink,#intro a.btn{text-decoration:none}
+body.duets #intro>:not(#pairMenu):not(.push),body.duets #optional,body.duets #history{display:none}
+body.duets #intro{justify-content:center;flex:1}
+body.duets #intro .push{margin-top:12px}
+body.duets #pairMenu[hidden]{display:none}
+body.duets #staff svg{overflow:visible}
 </style></head>
 <body><main>
 <header><a id="back" href="../" aria-label="返回首页"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M15 5L8 12L15 19" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round" fill="none"/></svg></a><strong>看谱弹奏</strong>
 <div class="pill grey" id="mic"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><rect x="8" y="1" width="8" height="14" rx="4"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v4m-3 0h6" stroke="currentColor" stroke-width="2.3" fill="none" stroke-linecap="round"/></svg><span>麦克风已关</span></div></header>
 <div id="intro">
+<section id="pairMenu" hidden>
+  <h2>双音练习</h2>
+  <p>第一把位 · 同时弹响高低两个音</p>
+  <div class="ranges"><button data-key="c">C 大调</button><button data-key="a">A 和声小调</button></div>
+  <p>一次弹一组，止弦后等新谱面再弹。仅显示本次结果，不写入学习进度。</p>
+</section>
 <section class="hero" id="coverage"><b>第一把位 · 0–3 品</b><h2 id="played"></h2><progress id="mastery" max="24"></progress></section>
 <div id="routes" aria-label="等级路线"></div>
 <small class="minor">进度按本级最近一次独立首答正确的音位统计</small>
-<div class="minor">双音 · C 大调 / A 和声小调　待开放</div>
+<div class="minor"><a class="btn light" href="?duet=c">双音 · C 大调 / A 和声小调　›</a></div>
 <details id="scope"><summary class="line">自由练习 <small id="choice"></small>⌄</summary>
 <div class="panel"><div class="ranges"><button data-mode="natural">自然音</button><button data-mode="sharp">升号</button><button data-mode="flat">降号</button><button data-mode="all">混合</button></div>
 
@@ -315,6 +329,7 @@ body:not(.paper) #results a.btn{color:var(--ink);background:var(--sheet);box-sha
 <details id="history"><summary class="line">弹奏历史与复习　⌄</summary><div class="panel"><button class="btn light" id="review"></button><div id="log"></div></div></details>
 <details id="debug"><summary class="line"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M3 7h18M3 17h18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="9" cy="7" r="4"/><circle cx="16" cy="17" r="4"/></svg>教师工具 · 麦克风与灵敏度<svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M5 9l7 7 7-7" stroke="currentColor" fill="none" stroke-width="2.3" stroke-linecap="round"/></svg></summary>
 <div class="panel">
+<a id="guideLink" class="btn light" hidden href="./pair/?guide=1">7 次引导实测与诊断</a>
 <div id="optional"><button class="btn light" style="width:100%" id="probe">测试麦克风</button>
 <p class="minor">可自由弹奏，测试不计时、不计分、不写入报告。</p></div>
 <div id="meter" role="meter" aria-label="实时音量" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="bar"></div></div>

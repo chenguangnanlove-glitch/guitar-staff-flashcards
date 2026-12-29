@@ -3,12 +3,15 @@ import {ensureStaffFonts} from '../../js/staff.js';
 import {spellPitch} from '../../js/music.js';
 import {device} from '../session.js';
 
+if(!new URLSearchParams(location.search).has('guide')&&!new URLSearchParams(location.search).has('explore')){
+  location.replace('../?duet=c');
+}else document.querySelector('main').hidden=false;
 const $=id=>document.getElementById(id);
 const records=[],pair=()=>trials[+$('group').value];
 const guided=!new URLSearchParams(location.search).has('explore');
 $('guide').hidden=!guided;
 $('explore').hidden=$('exploreCount').hidden=guided;
-if(!guided){$('modeLink').href='./';$('modeLink').textContent='返回 7 次引导实测';}
+if(!guided){$('modeLink').href='?guide=1';$('modeLink').textContent='返回 7 次引导实测';}
 const plan=()=>!guided?'自由双音':step<5?'正常双音':step===5?'故意漏音':'故意错音';
 const instruction=()=>!guided?$('position').textContent:step<5?'5 弦 3 品 ＋ 1 弦空弦':step===5?'只弹 5 弦 3 品，不弹 1 弦':'5 弦 3 品 ＋ 1 弦 1 品（F4）';
 let phase='idle',step=0,deadline,rest;

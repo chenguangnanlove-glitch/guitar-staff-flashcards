@@ -1,6 +1,6 @@
 import {chromium} from 'playwright-core';
 import assert from 'node:assert/strict';
-const url=process.env.PAIR_URL||'http://127.0.0.1:8194/listen/pair/';
+const url=process.env.PAIR_URL||'http://127.0.0.1:8194/listen/pair/?guide=1';
 const b=await chromium.launch({executablePath:process.env.CHROME_PATH});
 try{
  const ctx=await b.newContext({isMobile:true,hasTouch:true,viewport:{width:390,height:844}});

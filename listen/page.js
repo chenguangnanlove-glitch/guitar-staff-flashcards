@@ -5,10 +5,26 @@ import {deck,device,name,record,report,pool,targetName,finishSet,routes} from '.
 import {applyTheme} from '../js/theme.js';
 import {loadSettings,loadPlaying,savePlaying} from '../js/storage.js';
 
+const mode=new URLSearchParams(location.search).get('duet');
+const duo=mode?await import('./pair/practice.js'):null;
+const key=duo?.keyFor(mode);
+const newBatch=()=>duo?duo.exercise(key):deck(selection);
 const settings=loadSettings();
 applyTheme(settings.primaryColor);
 if(settings.primaryColor!=='#417661')document.body.classList.add('custom');
 const byId=id=>document.getElementById(id);
+if(duo){
+  document.body.classList.add('duets');
+  byId('pairMenu').hidden=byId('guideLink').hidden=false;
+  byId('clarity').closest('label').hidden=true;
+  byId('rise').value=7;
+  document.querySelector('header strong').textContent='双音练习';
+  byId('back').href='./';
+  for(const b of document.querySelectorAll('[data-key]')){
+    b.setAttribute('aria-pressed',duo.keyFor(b.dataset.key)===key);
+    b.onclick=()=>location.replace('?duet='+b.dataset.key);
+  }
+}
 const diagnostics=byId('diagnostics'), verdict=byId('verdict');
 const skip=byId('skip'), snapshot=byId('snapshot');
 const rates=new Set();
@@ -35,6 +51,12 @@ function buildRoutes(){
   }
 }
 function updateSelection(){
+  if(duo){
+    rangeName='双音 · '+key.title;
+    toggle.disabled=!fontsReady;
+    buttonLabel.textContent='开始 · '+key.title;
+    return;
+  }
   if(active&&!questions)stop();
   const {strings,frets,mode,review}=selection;
   const equal=list=>list.join()===strings.join();
@@ -99,6 +121,7 @@ let prior={total:0}, checkpoint=0, finished=false, correct=0;
 const current=()=>questions[index];
 const summaryOf=qs=>report(qs,device(navigator.userAgent,navigator.maxTouchPoints),rates,rangeName);
 function saveCompleted(){
+  if(duo){checkpoint=index;return true;}
   if(!questions || finished)return true;
   const completed=index+Number(timer!==null);
   while(checkpoint<completed){
@@ -119,9 +142,9 @@ function staffWindow(){
   const renderer=new vf.Renderer(host,vf.Renderer.Backends.SVG);
   renderer.resize(204,134);
   const ctx=renderer.getContext(),svg=ctx.svg;
-  svg.setAttribute('viewBox','0 0 204 134');
+  svg.setAttribute('viewBox',duo?'0 -5 204 144':'0 0 204 134');
   svg.setAttribute('role','img');
-  svg.setAttribute('aria-label','五线谱上的一个音符');
+  svg.setAttribute('aria-label',duo?'五线谱上的双音':'五线谱上的一个音符');
   svg.style.width='100%';
   svg.style.height='auto';
   const stave=new vf.Stave(1,0,202).addClef('treble');
@@ -133,13 +156,14 @@ function staffWindow(){
   for(const i of [-1,0,1]){
     const k=index+i,q=questions[k];
     if(!q)continue;
-    const pitch=q.note.pitch;
-    const note=new vf.StaveNote({keys:[pitch.vexKey],duration:'q',clef:'treble',autoStem:true});
+    const pitch=duo?q.note.high.pitch:q.note.pitch;
+    if(duo)q.sign=pitch.accidental||'';
+    const note=new vf.StaveNote({keys:duo?[q.note.low.pitch.vexKey,pitch.vexKey]:[pitch.vexKey],duration:'q',clef:'treble',autoStem:true});
     if(q.sign===undefined){
       const previous=questions.slice(0,k).reverse().find(x=>x.note.pitch.diatonicStep===pitch.diatonicStep);
       q.sign=pitch.accidental||(previous?.note.pitch.accidental?'n':'');
     }
-    if(q.sign)note.addModifier(new vf.Accidental(q.sign),0);
+    if(q.sign)note.addModifier(new vf.Accidental(q.sign),duo?1:0);
     const g=ctx.openGroup('flow');
     g.classList.add('flow');
     g.setAttribute('opacity',i<0 ? .32 : i===1 ? .79 : 1);
@@ -161,20 +185,21 @@ function renderReference(answer=false){
     const q=current(), note=q.note;
     q.hinted=true;
     byId('boardTitle').textContent='本题提示';
-    byId('boardText').textContent='建议 · '+note.string+' 弦'+(note.fret?' '+note.fret+' 品':'空弦')+'，只判断音高';
-    renderFingerboard(box,{disabled:true,targetPositions:[note],orientation});
+    const targets=duo?[note.low,note.high]:[note];
+    byId('boardText').textContent='建议 · '+targets.map(n=>n.string+' 弦'+(n.fret?' '+n.fret+' 品':'空弦')).join(' + ')+'，只判断音高';
+    renderFingerboard(box,{disabled:true,targetPositions:targets,orientation});
     return;
   }
   byId('boardTitle').textContent='指板参考';
   byId('boardText').textContent='当前练习范围 · 查看不计提示';
   const field=labelMode==='name'?'name':'solfege';
-  const reference=pool(selection).map(n=>({...n,label:n.pitch[field]}));
+  const reference=(duo?duo.duetPositions(key):pool(selection)).map(n=>({...n,label:n.pitch[field]}));
   for(const b of byId('labels').children)b.setAttribute('aria-pressed',b.value===labelMode);
   renderFingerboard(box,{disabled:true,reference,orientation,
     ariaLabel:reference.map(n=>n.string+'弦'+n.fret+'品 '+n.label).join('，')});
   // Mixed practice includes both spellings. Always show both, independent of the prompt.
   byId('aliases').textContent='';
-  if(selection.mode==='all'||selection.review){
+  if(!duo&&(selection.mode==='all'||selection.review)){
     const flats=pool({...selection,mode:'flat'}).filter(n=>!n.pitch.isNatural);
     const pairs=flats.map(n=>reference.find(r=>r.key===n.key).label+'='+n.pitch[field]);
     byId('aliases').textContent=[...new Set(pairs)].join('　');
@@ -218,24 +243,25 @@ function draw(){
   armed=false;
   skip.disabled=false;
   lastTick=null;
-  show('准备中','一次弹一个音');
+  show('准备中',duo?'同时拨响两个音':'一次弹一个音');
 }
 
 function advance(){
   clearTimeout(timer);
   timer=null;
   if(!current().skipped)correct++;
-  if(current().skipped||current().events.some(e=>e.valid&&!e.right))mistakes.add(targetName(current().note));
+  if(current().skipped||current().events.some(e=>e.valid&&!e.right))mistakes.add((duo?.label||targetName)(current().note));
   index++;
   if(index%10===0)saveCompleted();
   if(index===questions.length-1){
-    const next=deck(selection);
-    if(next[0].note.key===questions[index].note.key)next.push(next.shift());
+    const next=newBatch();
+    const identity=duo?'id':'key';
+    if(next[0].note[identity]===questions[index].note[identity])next.push(next.shift());
     questions.push(...next);
   }
   if(index>=310 && checkpoint>=10){
     const removed=questions.splice(0,10);
-    const data=report(removed,'',rates,rangeName,prior);
+    const data=report(removed,'',rates,rangeName,prior,duo?.label);
     prior={...data.counts,total:prior.total+10};
     index-=10;
     checkpoint-=10;
@@ -247,14 +273,14 @@ function advance(){
 function finish(){
     if(finished)return;
     stop();
-    if(!index){location.replace('./');return;}
+    if(!index){location.replace(duo?location.href:'./');return;}
     const saved=saveCompleted();
     finished=true;
     document.body.classList.remove('paper');
     questions.length=index;
     for(const id of ['controls','play'])byId(id).hidden=true;
     debug.hidden=true;
-    const data=report(questions,device(navigator.userAgent,navigator.maxTouchPoints),rates,rangeName,prior);
+    const data=report(questions,device(navigator.userAgent,navigator.maxTouchPoints),rates,rangeName,prior,duo?.label);
     byId('results').hidden=false;
     byId('summary').textContent=data.summary;
     const {first,retry,skip:skipped,miss,timeout}=data.counts;
@@ -263,7 +289,7 @@ function finish(){
     document.querySelector('#results h1').textContent='完成 '+(prior.total+index)+' 题 · 答对 '+correct;
     const revisit=[...mistakes];
     byId('recap').textContent=(revisit.length?'值得再练 · '+revisit.join('、'):retry?'提示后完成，继续加油':'本组全部首次答对')+(saved?'':' · 本机保存失败');
-    byId('retryRow').hidden=!saved||!loadPlaying().review.length;
+    byId('retryRow').hidden=!!duo||!saved||!loadPlaying().review.length;
     byId('ungraded').textContent='未判分 '+(miss+timeout)+' 次 · 不扣分';
     byId('counts').textContent='未稳定识别 '+miss+' 次 · 超时 '+timeout+' 次';
     byId('report').value=data.text;
@@ -280,6 +306,7 @@ skip.onclick=()=>{
   advance();
 };
 byId('again').onclick=()=>{
+  if(duo)return location.reload();
   if(selection.review)return byId('repeat').click();
   location.replace('./?level='+(route?.id||'free')+'&mode='+selection.mode+'&strings='+selection.strings.join('')+'&frets='+selection.frets.join(''));
 };
@@ -402,6 +429,7 @@ async function start(testing=false) {
       return;
     }
     debug.open=false;
+    byId('guideLink').hidden=true;
     byId('optional').hidden=true;
     buttonLabel.textContent='暂停';
     document.body.classList.add('paper');
@@ -413,7 +441,7 @@ async function start(testing=false) {
     document.querySelector('header strong').textContent=route?rangeName:selection.review?'错音复习':'自由练习';
     byId('tip').textContent='弹中间高亮的音 · 答对后自动前进';
     byId('history').hidden=true;
-    questions??=deck(selection);
+    questions??=newBatch();
     rates.add(session.ctx.sampleRate);
     draw();
     window.scrollTo(0,0);
@@ -456,7 +484,7 @@ if(location.hash==='#review'){
   history.replaceState(null,'',location.pathname);
   if(progress.review.length)byId('review').click();
 }
-ensureStaffFonts().then(()=>{fontsReady=true;buildRoutes();updateSelection();});
+ensureStaffFonts().then(()=>{fontsReady=true;if(!duo)buildRoutes();updateSelection();});
 const options={...defaults};
 function configure() {
   options.rise=Number(byId('rise').value);
@@ -468,15 +496,48 @@ function configure() {
 }
 byId('rise').oninput=byId('clarity').oninput=configure;
 byId('reset').onclick=()=>{
-  byId('rise').value=defaults.rise;
+  byId('rise').value=duo?7:defaults.rise;
   byId('clarity').value=defaults.clarity;
   configure();
 };
 configure();
 
+function succeed(message){
+  feedback(message,'right');
+  show('答对了 · 即将进入下一题','请先止弦，等新谱面出现再弹');
+  byId('suggest').disabled=skip.disabled=true;
+  timer=setTimeout(advance,1500);
+}
+
+function pairFrame(listener,data,now){
+  const started=listener.start!==null;
+  let result=listener.frame(data,now,options.rise);
+  const db=x=>Math.round(20*Math.log10(Math.max(x,1e-6)));
+  level(Math.max(0,Math.min(100,db(listener.level)+90)));
+  diagnostics.textContent=listener.rate+' Hz · 音量 '+db(listener.level)+' dBFS · 底噪 '+db(listener.floor)+' dBFS';
+  if(listener.cal.length<24)return show('正在测量环境声','请先安静 1 秒');
+  const q=current();
+  if(lastTick!==null)q.ms+=now-lastTick;
+  lastTick=now;
+  if(listener.start!==null){
+    if(verdict.textContent)feedback();
+    return show('正在听…','');
+  }
+  const last=q.events.at(-1);
+  if(!result && started)result={hz:[],reason:'未稳定'};
+  if(!result && !last?.timeout && q.ms-(last?.ms||0)>6000)
+    result={hz:[],timeout:true,reason:'暂无稳定输入'};
+  if(!result)return show(listener.state,listener.ready?'同时弹中间高亮的两个音':'止弦后再弹');
+  const attempt=duo.assess(q,result,options.rise);
+  snapshot.textContent=attempt.description;
+  if(attempt.right)return succeed(attempt.message);
+  feedback(attempt.message,attempt.valid?'wrong':'missed');
+  show('请先止弦',attempt.valid?'再弹一次，或查看提示':'没听清不扣分');
+}
+
 function monitor(session,track) {
   const ctx=session.ctx;
-  const listener=session.listener=new Listener(ctx.sampleRate,selection.strings.some(n=>n>3));
+  const listener=session.listener=duo?new duo.PairListener(ctx.sampleRate):new Listener(ctx.sampleRate,selection.strings.some(n=>n>3));
   const analyser=ctx.createAnalyser();
   analyser.fftSize=listener.size;
   session.source=ctx.createMediaStreamSource(session.stream);
@@ -502,6 +563,7 @@ function monitor(session,track) {
       return;
     }
     analyser.getFloatTimeDomainData(data);
+    if(duo)return pairFrame(listener,data,now);
     const f=listener.frame(data,now,options);
     level(Math.max(0,Math.min(100,Math.round((f.db+90)*100/84))));
     diagnostics.textContent=(f.hz>=listener.minHz?f.hz.toFixed(1)+' Hz':'— Hz')+' · 清晰度 '+f.clarity.toFixed(2)+' · '+ctx.sampleRate+' Hz\n音量 '+Math.round(f.db)+' dBFS · 底噪 '+Math.round(f.floor)+' dBFS';
@@ -543,11 +605,7 @@ function monitor(session,track) {
     const note=q.note;
 
     if(attempt.right){
-      feedback('✓ '+targetName(note),'right');
-      show('答对了 · 即将进入下一题','请先止弦，等新谱面出现再弹');
-      byId('suggest').disabled=true;
-      skip.disabled=true;
-      timer=setTimeout(advance,1500);
+      succeed('✓ '+targetName(note));
     }else{
       if(attempt.sameNote){
         feedback(targetName(note)+' 音准偏'+(attempt.offset<0?'低':'高'),'pitch');
