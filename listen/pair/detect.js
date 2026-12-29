@@ -105,7 +105,7 @@ export class PairListener extends Analyzer{
     this.floor=0;this.cal=[];this.reset();
   }
   reset(){
-    this.frames=[];this.start=null;this.sustained=false;this.background=[];this.ready=false;this.quiet=null;this.last=null;
+    this.frames=[];this.start=null;this.sustained=false;this.background=[];this.waitSince=null;this.ready=false;this.quiet=null;this.last=null;
     this.state='请先止弦';this.level=0;
   }
   frame(data,now,rise=7){
@@ -122,11 +122,18 @@ export class PairListener extends Analyzer{
     const threshold=this.floor*10**(rise/20);
     if(this.start===null){
       if(!this.ready){
+        this.waitSince??=now;
         this.background.push(rms);
-        if(this.background.length>60)this.background.shift();
-        // A change of room level must not leave release locked indefinitely.
-        if(this.background.length===60 && Math.max(...this.background)<1.6*Math.min(...this.background))
-          this.floor=Math.max(.000035,median(this.background));
+        // Some phones start with zero samples before the mic opens. Relearn
+        // a fluctuating room floor only after release has stalled. Keep the
+        // quiet interval and require a separate rise above this new floor.
+        if(this.background.length>18)this.background.shift();
+        if(this.background.length===18 && now-this.waitSince>=420){
+          const sorted=[...this.background].sort((a,b)=>a-b);
+          const room=sorted[11];
+          if(sorted[3]>this.floor && sorted[14]<sorted[3]*3.5)
+            this.floor=Math.max(this.floor,room);
+        }
       }
       if(rms<this.floor*1.65){
         this.quiet??=now;

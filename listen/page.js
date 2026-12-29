@@ -519,6 +519,12 @@ function pairFrame(listener,data,now){
   const q=current();
   if(lastTick!==null)q.ms+=now-lastTick;
   lastTick=now;
+  if(listener.level>1e-6)listener.lastSignal=now;
+  listener.lastSignal??=now;
+  if(now-listener.lastSignal>1800){
+    if(verdict.textContent)feedback();
+    return show('暂无麦克风输入','请检查麦克风，或暂停后重新开启');
+  }
   if(listener.start!==null){
     if(verdict.textContent)feedback();
     return show('正在听…','');
