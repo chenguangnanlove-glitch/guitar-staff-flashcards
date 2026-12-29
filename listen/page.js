@@ -67,7 +67,7 @@ function updateSelection(){
   if(duo){
     rangeName='双音 · '+key.title;
     toggle.disabled=!fontsReady;
-    buttonLabel.textContent='开麦练习 · '+key.title;
+    buttonLabel.textContent='开始弹奏';
     return;
   }
   if(active&&!questions)stop();
@@ -87,7 +87,7 @@ function updateSelection(){
   for(const b of document.querySelectorAll('[data-set]'))b.setAttribute('aria-pressed',selection[b.dataset.set].includes(+b.value));
   byId('empty').hidden=pool(selection).length>0;
   toggle.disabled=!fontsReady||!byId('empty').hidden;
-  buttonLabel.textContent=review?'开始复习':route?'开麦练习 · '+route.title:'开始自由练习';
+  buttonLabel.textContent='开始弹奏';
   byId('review').textContent=review?'退出复习':'复习错音 · '+progress.review.length+' 个';
 }
 function choose(values,next=null){
@@ -402,7 +402,7 @@ function stop(name = '麦克风已关闭', text = '点击开麦继续练习。')
   skip.hidden=true;
   probe.disabled=false;
   probe.textContent='测试麦克风';
-  buttonLabel.textContent = byId('intro').hidden?'开麦继续':'开始练习';
+  buttonLabel.textContent = byId('intro').hidden?'开麦继续':'开始弹奏';
   toggle.setAttribute('aria-pressed','false');
   if(timer!==null)advance();
   show(name, text);
@@ -525,11 +525,15 @@ ensureStaffFonts().then(()=>{
   const preview=document.createElement('section');
   preview.id='listenSample';
   byId('intro').prepend(preview);
+  if(temporary){
+    byId('tip').textContent='临时练习 · 不改变进度';
+    byId('tip').hidden=false;
+  }
   const free=params.get('level')==='free';
   byId('scope').hidden=!free;
   const refresh=()=>{
     const n=duo?playingPairs(key)[0]:pool(selection)[0];
-    preview.innerHTML='<h2>'+rangeName+'</h2><div></div><small>'+(temporary?'临时练习 · 不改变进度':'仅在本机判断，不保存或上传录音')+'</small>';
+    preview.innerHTML='<h2>'+rangeName+'</h2><div></div>';
     if(n)renderStaff(preview.querySelector('div'),duo?n.low.pitch:n.pitch,{high:n.high?.pitch,duetKey:key,width:272,height:150,staveY:13});
   };
   refresh();
