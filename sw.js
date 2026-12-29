@@ -4,6 +4,9 @@ const APP_SHELL = [
   './',
   './index.html',
   './listen/',
+  './listen/pair/',
+  './listen/pair/page.js',
+  './listen/pair/detect.js',
   './listen/page.js',
   './listen/session.js',
   './pitch/listener.js',
@@ -128,8 +131,8 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
 
   if (request.mode === 'navigate') {
-    if (/\/listen\/(index\.html)?$/.test(url.pathname)) {
-      event.respondWith(caches.match('./listen/').then(hit=>hit ? unwrapRedirect(hit) : fetch(request)));
+    if (/\/listen(\/pair)?\/(index\.html)?$/.test(url.pathname)) {
+      event.respondWith(caches.match(url.pathname.includes("/pair/") ? "./listen/pair/" : "./listen/").then(hit=>hit ? unwrapRedirect(hit) : fetch(request)));
       return;
     }
     event.respondWith(navigationResponse(request));
