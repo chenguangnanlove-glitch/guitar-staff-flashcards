@@ -26,22 +26,42 @@ summary{cursor:pointer;padding:12px 0}#ref p{color:#564018}
 #missing{font-weight:500;background:transparent;font-size:14px;width:100%;min-height:40px}
 #log{width:100%;height:180px;font-size:14px}input{width:100%;accent-color:#a46a17}
 #tip{padding:8px 0}#count{font-size:15px;color:#774d10}#saved{margin-top:8px;text-align:center}
+[hidden],#staff[hidden],#box[hidden]{display:none!important}
+#advance{background:#f6ce75;border-color:#ca9128;flex:1.65}
+#actions button{font-size:17px;min-height:52px;border-radius:26px}
+#result{font-size:27px}#heard{font-size:17px;font-weight:600;color:#423723}
+#box{display:grid;align-content:center;gap:4px;min-height:126px;margin:6px 0}
+#progress{display:flex;gap:5px;margin:9px 0}
+#progress i{flex:1;height:5px;background:#ded6c6;border-radius:4px}
+#progress .past{background:#96876d}#progress .now{background:#c78410}
+#staff{height:clamp(130px,23svh,220px)}
+#ref{margin-bottom:3px}#ref summary{font-size:14px}
+#switch.on{min-height:44px;font-size:15px;border:0;background:transparent;margin-top:3px}
+#state{min-height:24px;color:#634410;font-weight:600}
+#mode a{font-size:16px;text-decoration:underline}
+#mode{padding:14px 0}
+#saved{overflow-wrap:anywhere}
+@media(max-height:680px){main{padding:10px 14px}header{padding-bottom:8px;margin-bottom:6px}#result{font-size:23px}#heard{font-size:15px}#box{min-height:108px}#ref summary{padding:4px}}
 </style></head><body><main>
 <header><div class="row"><a href="../../" aria-label="返回首页">←</a><h1>双音实测</h1></div><small id="mic">麦克风已关</small></header>
-<div class="row"><button id="prev" aria-label="上一组">‹</button><select id="group" aria-label="选择组合"></select><button id="next" aria-label="下一组">›</button></div>
+<div id="guide"><div class="row"><b id="step"></b><small id="task"></small></div><div id="progress" aria-hidden="true"></div></div>
+<div class="row" id="explore" hidden><button id="prev" aria-label="上一组">‹</button><select id="group" aria-label="选择组合"></select><button id="next" aria-label="下一组">›</button></div>
 <div id="staff"></div>
 <details id="ref"><summary>参考弦品</summary><p id="position"></p><small>只判实音和八度，不判断用哪根弦。</small></details>
-<div class="row"><b id="count"></b><small>每组建议弹 5 次</small></div>
+<div id="exploreCount" class="row" hidden><b id="count"></b><small>自由探索</small></div>
 <section id="box" aria-live="polite"><h2 id="result">同时弹响两个音</h2><p id="heard">拇指弹低音，食指或中指弹高音</p><p id="why">每次先止弦，等提示再弹</p></section>
 <p id="state" role="status">调好琴，手机离琴约 30 厘米</p>
-<button id="switch">开启麦克风</button>
-<p id="privacy">声音仅在本机分析，不上传、不保存录音。实验记录不计成绩，离开页面前请复制。</p>
+<div id="actions" class="row" hidden><button id="retry">重试</button><button id="advance">下一次</button></div>
+<button id="switch">开麦开始 · 共 7 次</button>
+<p id="privacy">声音仅在本机分析，不上传、不保存录音。实验不计成绩。</p>
+
+<button id="copy" hidden>复制实验记录</button><p id="saved" role="status"></p>
+<details id="tools"><summary>实验工具 · 标注、参数与记录</summary>
 <div id="mark" hidden><p>刚才实际弹了什么？请按真实情况标记</p>
 <div class="row"><button data-tag="对">弹对双音</button><button data-tag="错">错音或漏音</button><button data-tag="未知">不确定</button></div><p id="truth"></p></div>
-<button id="missing" disabled>弹了却没反应？补记一次</button>
-<details id="tools"><summary>检测参数与记录</summary>
+
 <label>起音门槛 <output id="db">7 dB</output> · 越低越灵敏<input id="rise" type="range" min="4" max="15" value="7"></label>
-<p id="diag"></p><p id="tip">两音要同时持续约 0.3 秒。八度和重叠泛音可能无法分开。可点组名换组，每次只标记本组最近一次。</p>
+<p id="diag"></p><p id="tip">两音要同时持续约 0.3 秒。八度和重叠泛音可能无法分开。只标记刚刚这一次。实际动作未确认时不推断误判率。</p>
 <textarea id="log" readonly aria-label="实验记录"></textarea></details>
-<button id="copy">复制实验记录</button><p id="saved" role="status"></p><small id="offline"></small>
+<details id="mode"><summary>其他实测方式</summary><a href="?explore=1" id="modeLink">进入 20 组自由探索</a><p>切换会清空本页记录，请先复制。</p></details><small id="offline"></small>
 </main><script src="../../vendor/vexflow.js"></script><script type="module" src="./page.js"></script></body></html>
