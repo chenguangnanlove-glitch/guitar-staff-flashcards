@@ -3279,6 +3279,7 @@ function enterTask(){
   $('#view').innerHTML=`<section class="desk"><article><small>识谱${play?'弹奏':'答题'} · ${c.label}</small><h2>${c.title}</h2>${c.rule?'<p>临时练习，不改变解锁进度</p>':''}${play?'<p>请先调琴，开麦后仅在本机判断，不保存或上传录音。</p>':''}</article><button class="ink" id="accept">开始练习　→</button></section>`;
   $('#accept').onclick=()=>launch(c,play,true);
 }
+const AUTHOR_X_URL = 'https://x.com/nan_chen618';
 function renderAuthorLine(extraClass = '') {
   return `<p class="author-line ${extraClass}">作者 南 · 一个拿 AI 做实验的吉他手 ·
     <a href="${AUTHOR_X_URL}" target="_blank" rel="noopener">X @nan_chen618</a></p>`;
@@ -3499,7 +3500,7 @@ function renderSettings() {
         </div>
       </section>
       </details>
-      <details><summary>教师工具 · 布置练习</summary><section class="teacher">
+      <details id="teacher"><summary>教师工具 · 布置练习</summary><section class="teacher">
       <select id="teachMode" aria-label="模式"><option value="quiz">识谱答题</option><option value="play">识谱弹奏</option></select>
       <select id="teachLevel" aria-label="关卡"></select><p>未解锁关卡仅供临时练习，不改变进度。</p><button class="ink" id="teachCopy">复制练习链接</button></section></details>
       <small>古典吉他识谱 · 版本 ${APP_VERSION}</small>
@@ -4907,7 +4908,7 @@ async function boot() {
     },
     onReady: () => {
       // 首次打开时缓存可能晚于首屏完成；如果用户正停在设置页，刷新离线状态文案。
-      if (state.route.name === 'settings') renderPreserveScroll();
+      if (state.route.name === 'settings' && !$('#teacher[open]')) renderPreserveScroll();
     },
   });
 }
