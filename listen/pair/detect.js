@@ -60,6 +60,11 @@ export class Analyzer{
       const family=[h2,...[3,4].map(k=>stable.find(t=>Math.abs(t.hz/k-f)<1.1&&t.amp>top*.035))];
       if(family.every(Boolean) && !stable.some(p=>p.amp>top*.08 && p.hz<h2.hz-5 &&
         family.some(t=>harmonic(t.hz,p.hz)))){
+        // A fifth can mimic partials 2,3,4 of a missing bass. Require
+        // independent trains (2,4,8 and 3,9), and veto odd bass evidence.
+        const partial=k=>stable.some(t=>close(t.hz,k*f)&&t.amp>top*.009);
+        if(family[1].amp>top*.09 && partial(8) && partial(9) &&
+           !partial(5) && !partial(7) && !partial(11))continue;
         peaks.push({hz:median(family.map((p,i)=>p.hz/(i+2))),amp:h2.amp,drift:h2.drift,inferred:true});
       }
     }
@@ -69,11 +74,16 @@ export class Analyzer{
     const max=Math.max(0,...peaks.map(p=>p.amp));
     const roots=[];
     for(const p of peaks){
-      if(p.hz>830||p.amp<max*.025||roots.some(x=>harmonic(p.hz,x.hz)))continue;
+      if(p.hz>830||p.amp<max*.012||roots.some(x=>harmonic(p.hz,x.hz)))continue;
       const support=peaks.filter(t=>t.hz>p.hz*1.5 && t.hz<p.hz*6.5 &&
         t.amp>Math.max(.035*p.amp,.009*max) && harmonic(t.hz,p.hz) &&
         !roots.some(x=>harmonic(t.hz,x.hz)));
-      if(support.length && (p.amp>=max*.055 || support.length>=2))roots.push({...p,support});
+      // Recover a weak treble only with multiple independent partials,
+      // including an odd one that rules out the upper octave alone.
+      const weakTreble=p.hz>190 && p.drift<10 &&
+        support.some(t=>Math.round(t.hz/p.hz)%2===1);
+      if(support.length && (p.amp>=max*.055 ||
+         (support.length>=2 && (p.amp>=max*.025 || weakTreble))))roots.push({...p,support});
     }
     const hz=roots.map(p=>p.hz);
     if(roots.length!==2)return {hz,reason:roots.length>2?'有额外音或杂音':roots.length?'只分出一个音，可能与泛音重叠':'未找到稳定音高'};
