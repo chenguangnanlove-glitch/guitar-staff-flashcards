@@ -1,5 +1,5 @@
 import {PairListener,trials,midi,judge} from './detect.js';
-import {renderStaff,ensureStaffFonts} from '../../js/staff.js';
+import {ensureStaffFonts} from '../../js/staff.js';
 import {spellPitch} from '../../js/music.js';
 import {device} from '../session.js';
 
@@ -10,7 +10,7 @@ const signed=n=>(n>=0?'+':'')+n.toFixed(1);
 const name=m=>spellPitch(m).fullName;
 const label=q=>[q.low,q.high].map(n=>name(n.actualMidi)).join(' + ');
 const pos=n=>n.string+' 弦'+(n.fret?' '+n.fret+' 品':'空弦');
-const actual=r=>r.hz.map(f=>name(midi(f))+' '+f.toFixed(1)+'Hz').join(' + ')||'无可靠音高';
+const actual=r=>r.hz.length>2?'多个候选，未分离出双音':r.hz.map(f=>name(midi(f))+' '+f.toFixed(1)+'Hz').join(' + ')||'无可靠音高';
 const delta=r=>r.hz.length===2?r.offsets.map(signed).join(' / ')+' 音分':'无法逐声部比较';
 const verdict=r=>r.tag==='未知'?'待人工确认':r.tag==='对'?(r.ok?'正确接受':'漏判'):(r.ok?'误通过':'未通过');
 const tags=[...document.querySelectorAll('[data-tag]')];
@@ -18,14 +18,14 @@ let current=null;
 function report(){
   const yes=records.filter(r=>r.tag==='对'),no=records.filter(r=>r.tag==='错');
   const count=rows=>rows.filter(r=>r.ok).length;
-  return ['古典吉他双音实验 1 · 非学生成绩 · ±40 音分',
+  return ['古典吉他双音实验 2 · 非学生成绩 · ±40 音分',
     device(navigator.userAgent,navigator.maxTouchPoints),
     '人工标对中匹配 '+count(yes)+'/'+yes.length+'，漏判 '+(yes.length-count(yes))+
     '；人工标错中误通过 '+count(no)+'/'+no.length+'；未确认 '+(records.length-yes.length-no.length),
     '频率为实音，偏差按低 / 高相对目标。时间为起音触发至判定，采样率为分析采样率。未触发需手动补记。',
     ...records.map((r,i)=>[
       (i+1)+'. '+r.time+' · 第 '+(trials.indexOf(r.pair)+1)+' 组 '+r.pair.key.title+' · 目标 '+label(r.pair),
-      '实测 '+actual(r)+' · '+delta(r)+' · '+r.status+' '+(r.reason||''),
+      '实测 '+actual(r)+' · '+delta(r)+(r.inferred?' · 低音由泛音估计':'')+' · '+r.status+' '+(r.reason||''),
       '人工 '+r.tag+' · '+verdict(r)+' · '+(r.elapsed?Math.round(r.elapsed)+'ms':'手动补记')+' · '+r.rate+'Hz · 起音 '+r.rise+'dB'
     ].join('\n'))].join('\n\n');
 }
@@ -74,8 +74,28 @@ function select(){
   $('position').textContent=pos(q.low)+' ＋ '+pos(q.high);
   $('prev').disabled=+$('group').value===0;
   $('next').disabled=+$('group').value===trials.length-1;
-  renderStaff($('staff'),q.low.pitch,{high:q.high.pitch,duetKey:q.key,width:252,height:145,staveY:16,noteStartX:123,
-    ariaLabel:'同时弹奏的两个音符'});
+  const vf=globalThis.VexFlow,host=$('staff');
+  host.replaceChildren();
+  const renderer=new vf.Renderer(host,vf.Renderer.Backends.SVG);
+  renderer.resize(218,136);
+  const ctx=renderer.getContext(),svg=ctx.svg;
+  svg.setAttribute('viewBox','0 0 218 136');
+  svg.setAttribute('role','img');
+  svg.setAttribute('aria-label','同时弹奏的两个音符');
+  svg.style.width='100%';
+  svg.style.height='auto';
+  const stave=new vf.Stave(2,1,214).addClef('treble');
+  stave.setBegBarType(vf.Barline.type.NONE);
+  stave.setEndBarType(vf.Barline.type.NONE);
+  ctx.setFillStyle('#282922');
+  ctx.setStrokeStyle('#47473f');
+  stave.setContext(ctx).draw();
+  const pitches=[q.low.pitch,q.high.pitch];
+  const note=new vf.StaveNote({keys:pitches.map(p=>p.vexKey),duration:'q',autoStem:true,clef:'treble'});
+  pitches.forEach((p,i)=>{if(p.accidental)note.addModifier(new vf.Accidental(p.accidental),i);});
+  stave.setNoteStartX(pitches.some(p=>p.accidental)?93:105);
+  note.setStyle({fillStyle:'#995900',strokeStyle:'#995900'});
+  vf.Formatter.FormatAndDraw(ctx,stave,[note]);
   refresh();
 }
 $('group').onchange=select;

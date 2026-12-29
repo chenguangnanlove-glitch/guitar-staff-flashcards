@@ -41,20 +41,47 @@ export class Analyzer{
     }
     return peaks;
   }
-  analyze(data){
-    const peaks=this.spectrum(data,.18);
+  // Match peaks across two sustain windows before allocating any harmonics.
+  // A short transient must not suppress a genuine higher partial.
+  track(first,last){
+    const stable=[];
+    for(const a of first){
+      const b=last.find(t=>Math.abs(t.hz-a.hz)<Math.max(2,a.hz*.009));
+      if(!b || b.amp<a.amp*.12 || b.amp>a.amp*2.5)continue;
+      stable.push({hz:(a.hz+b.hz)/2,amp:Math.sqrt(a.amp*b.amp),drift:Math.abs(cents(a.hz,b.hz))});
+    }
+    const top=Math.max(0,...stable.map(p=>p.amp));
+    const peaks=stable.filter(p=>p.amp>=top*.008);
+    // Infer an attenuated bass from three consecutive, co-tuned partials.
+    // Never infer it from even harmonics alone or from the exercise target.
+    for(const h2 of stable){
+      const f=h2.hz/2;
+      if(f<76||f>185||h2.amp<top*.09||peaks.some(p=>close(p.hz,f)))continue;
+      const family=[h2,...[3,4].map(k=>stable.find(t=>Math.abs(t.hz/k-f)<1.1&&t.amp>top*.035))];
+      if(family.every(Boolean) && !stable.some(p=>p.amp>top*.08 && p.hz<h2.hz-5 &&
+        family.some(t=>harmonic(t.hz,p.hz)))){
+        peaks.push({hz:median(family.map((p,i)=>p.hz/(i+2))),amp:h2.amp,drift:h2.drift,inferred:true});
+      }
+    }
+    return peaks.sort((a,b)=>a.hz-b.hz);
+  }
+  analyze(peaks){
     const max=Math.max(0,...peaks.map(p=>p.amp));
     const roots=[];
     for(const p of peaks){
-      if(p.hz>830||p.amp<max*.055||roots.some(x=>harmonic(p.hz,x.hz)))continue;
+      if(p.hz>830||p.amp<max*.025||roots.some(x=>harmonic(p.hz,x.hz)))continue;
       const support=peaks.filter(t=>t.hz>p.hz*1.5 && t.hz<p.hz*6.5 &&
         t.amp>Math.max(.035*p.amp,.009*max) && harmonic(t.hz,p.hz) &&
         !roots.some(x=>harmonic(t.hz,x.hz)));
-      if(support.length||p.amp>max*.18)roots.push({...p,support});
+      if(support.length && (p.amp>=max*.055 || support.length>=2))roots.push({...p,support});
     }
     const hz=roots.map(p=>p.hz);
     if(roots.length!==2)return {hz,reason:roots.length>2?'有额外音或杂音':roots.length?'只分出一个音，可能与泛音重叠':'未找到稳定音高'};
-    if(roots.some(p=>!p.support.length))return {hz,reason:'独立泛音证据不足'};
+    // Unexplained strong tones still veto a pair. Do not convert every
+    // sideband into a separate note merely because it is loud.
+    if(peaks.some(p=>p.hz<=830 && p.amp>max*.18 && !roots.some(r=>harmonic(p.hz,r.hz))))
+      return {hz,reason:'另有持续音，无法确认'};
+    if(roots.some(p=>p.drift>25))return {hz,reason:'音高未稳定'};
     // Require both voices to have harmonics not explainable by the other.
     if(!roots[0].support.some(p=>!harmonic(p.hz,hz[1])))return {hz,reason:'泛音重叠'};
     // Use isolated overtones for sub-bin refinement only near a neighbouring peak.
@@ -65,7 +92,7 @@ export class Analyzer{
         if(part)hz[i]=part.hz/Math.round(part.hz/p.hz);
       }
     }
-    return {hz,amps:roots.map(p=>p.amp)};
+    return {hz,roots};
   }
 }
 
@@ -78,7 +105,7 @@ export class PairListener extends Analyzer{
     this.floor=0;this.cal=[];this.reset();
   }
   reset(){
-    this.frames=[];this.start=null;this.background=[];this.ready=false;this.quiet=null;this.last=null;
+    this.frames=[];this.start=null;this.sustained=false;this.background=[];this.ready=false;this.quiet=null;this.last=null;
     this.state='请先止弦';this.level=0;
   }
   frame(data,now,rise=7){
@@ -103,7 +130,7 @@ export class PairListener extends Analyzer{
       }
       if(rms<this.floor*1.65){
         this.quiet??=now;
-        if(now-this.quiet>=120)this.ready=true;
+        if(now-this.quiet>=170)this.ready=true;
         this.floor=Math.max(.000035,.98*this.floor+.02*rms);
       }else this.quiet=null;
       this.state=this.ready?'请同时拨响两个音':'请止弦，等待下一次';
@@ -112,16 +139,23 @@ export class PairListener extends Analyzer{
       this.state='正在听…';
     }
     const elapsed=now-this.start;
+    if(elapsed>=50 && elapsed<=145 && rms>=threshold*.78)this.sustained=true;
+    if(elapsed>=150 && !this.sustained){this.reset();return;}
     if(!this.frames.length && elapsed>=125)this.frames.push(this.spectrum(data.subarray(0,data.length-Math.round(this.rate*(elapsed-125)/1000)),.135));
-    else if(this.frames.length===1 && elapsed>=205)this.frames.push(this.analyze(data));
+    else if(this.frames.length===1 && elapsed>=205)this.frames.push(this.spectrum(data,.18));
     else if(this.frames.length===2 && elapsed>=305){
-      const [early,a]=this.frames,b=this.analyze(data);
-      let reason=a.reason||b.reason;
-      if(!reason && a.hz.some((h,i)=>Math.abs(cents(h,b.hz[i]))>25))reason='音高未稳定';
-      if(!reason && a.hz.some((h,i)=>!early.some(p=>Math.abs(p.hz-h)<7 && p.amp>a.amps[i]*.18)))reason='两个音起音相隔较远';
-      const hz=reason?a.hz:a.hz.map((h,i)=>(h+b.hz[i])/2);
+      const [early,first]=this.frames;
+      const peaks=this.track(first,this.spectrum(data,.18));
+      const result=this.analyze(peaks);
+      const {hz,roots}=result;
+      let reason=result.reason;
+      const started=p=>early.some(t=>Math.abs(t.hz-p.hz)<7 && t.amp>p.amp*.18);
+      if(!reason && roots.some(p=>p.inferred ? p.support.filter(started).length<2 : !started(p)))
+        reason='两个音起音相隔较远';
+      const transient=!peaks.length;
       this.reset();
-      return {hz,reason,elapsed};
+      if(transient)return;
+      return {hz,reason,elapsed,inferred:roots?.some(p=>p.inferred)};
     }
   }
 }

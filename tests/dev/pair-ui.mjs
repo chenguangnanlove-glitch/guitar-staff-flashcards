@@ -13,8 +13,8 @@ try{
    navigator.mediaDevices.getUserMedia=async()=>{
      if(!window.allow)throw new DOMException('denied','NotAllowedError');
      const a=new AudioContext(),out=a.createMediaStreamDestination();
-     window.pluck=(high=true)=>{
-       for(const f of high?[130.813,329.628]:[130.813]){
+     window.pluck=(high=true,treble=329.628)=>{
+       for(const f of high?[130.813,treble]:[130.813]){
          for(const h of [1,2,3,4]){
            const osc=a.createOscillator(),g=a.createGain();
            osc.frequency.value=f*h;
@@ -37,6 +37,8 @@ try{
    await p.setViewportSize({width,height:width<390?640:844});
    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth && document.querySelector('#switch').getBoundingClientRect().bottom<=innerHeight));
  }
+ if(process.env.SNAP)await p.screenshot({path:'/tmp/labC.png'});
+ assert.equal(await p.locator('#staff .vf-stem').count(),1);
  await p.selectOption('#group','11');await click('#ref summary');
  assert.match(await p.innerText('#position'),/3 弦 1 品/);
  if(process.env.SNAP)await p.screenshot({path:'/tmp/duetlab.png'});
@@ -55,10 +57,14 @@ try{
  await ready();await p.evaluate(()=>pluck(false));
  await p.waitForFunction(()=>document.querySelector('#count').textContent.includes('本组 6 次'));
  assert.doesNotMatch(await p.textContent('#result'),/双音匹配/);
+ await click('[data-tag=错]');
+ await ready();await p.evaluate(()=>pluck(true,349.228));
+ await p.waitForFunction(()=>document.querySelector('#count').textContent.includes('本组 7 次'));
+ assert.match(await p.textContent('#result'),/音高不符/);
  await click('[data-tag=错]');await click('#missing');await click('[data-tag=对]');
  await click('#copy');
  const text=await p.evaluate(()=>copied);
- assert.match(text,/匹配 5\/6，漏判 1；人工标错中误通过 0\/1/);
+ assert.match(text,/匹配 5\/6，漏判 1；人工标错中误通过 0\/2/);
  assert.match(text,/Hz · 起音/);
  await p.evaluate(()=>{Object.defineProperty(document,'hidden',{value:true});document.dispatchEvent(new Event('visibilitychange'));});
  assert.ok(await p.evaluate(()=>stream.getTracks()[0].readyState==='ended'));
