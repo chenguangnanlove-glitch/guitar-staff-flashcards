@@ -2753,15 +2753,30 @@ function duetRule(key,progress,classical,playing,settings){
     })))?'':'完成第 3 关（答题通关或弹奏本级全部音位独立首答正确）';
 }
 
-function receipt(host,mode,title,first,total,final){
-  const box=document.createElement('section');
-  box.className='slip';
-  const percent=n=>n+'/'+total+' · '+Math.round(n/total*100)+'%';
-  const lines=['古典吉他识谱 · 练习回执',new Date().toLocaleDateString('zh-CN'),mode+' · '+title,'首次答对 '+percent(first)];
-  if(final!==undefined)lines.push('最终答对 '+percent(final));
-  box.innerHTML='<strong></strong><p></p><button>复制文字</button> <button>保存回执图片</button><small>仅在本机生成，请自行发送给老师</small>';
-  box.querySelector('strong').textContent=lines[0];
-  box.querySelector('p').textContent=lines.slice(1).join('\n');
+// Only the summary and sharing controls are shared. Each mode supplies its own report.
+function receipt(host,mode,title,{first,total,final,note='',extra='',share=''}){
+  host.classList.add('finish131');
+  const box=document.createElement('div');
+  box.className='finishTop';
+  const rate=n=>Math.round(n/total*100)+'%';
+  const percent=n=>n+'/'+total+' · '+rate(n);
+  const lines=['古典吉他识谱 · 练习回执',new Date().toLocaleDateString('zh-CN'),mode+' · '+title,
+    '首次独立答对 '+percent(first),'最终答对 '+percent(final)];
+  const detail=extra || ('提示或重试后答对 '+(final-first)+' 题　·　跳过 '+(total-final)+' 题');
+  lines.push(detail);
+  box.innerHTML=`<div class="finishCard">
+    <div class="finishLevel"></div>
+    <div class="finishScore"><div><strong>${final}<small> / ${total}</small></strong>最终答对</div>
+    <div><strong>${rate(first)}</strong>首次独立正确率</div></div>
+    <div class="finishDetail"></div>
+    ${note?'<div class="finishNote"></div>':''}
+  </div>
+  <details class="finishShare"><summary>分享回执</summary>
+    <div><button type="button">复制文字</button><button type="button">保存回执图片</button>${share}</div>
+  </details>`;
+  box.querySelector('.finishLevel').textContent=mode+' · '+title;
+  box.querySelector('.finishDetail').textContent=detail;
+  if(note)box.querySelector('.finishNote').textContent=note;
   const [copy,save]=box.querySelectorAll('button');
   copy.onclick=async()=>{
     try{await navigator.clipboard.writeText(lines.join('\n'));copy.textContent='已复制';}
@@ -2778,7 +2793,8 @@ function receipt(host,mode,title,first,total,final){
     if(logo?.naturalWidth)ctx.drawImage(logo,446,142,188,188);
     lines.forEach((line,i)=>{
       ctx.font=i===1?'38px sans-serif':'bold 56px sans-serif';
-      ctx.fillText(line,540,440+i*132,860);
+      if(i===5)ctx.font='36px sans-serif';
+      ctx.fillText(line,540,404+i*125,860);
     });
     const a=document.createElement('a');
     a.download='识谱练习回执.png';a.href=canvas.toDataURL();a.click();
@@ -3124,16 +3140,23 @@ function renderDuet(key) {
     return;
   }
   if(session.finished) {
-    renderAppBar({title:session.review?'双音回炉':'双音调式',back:true});
-    const passed=session.score>=8;
-    view.innerHTML=`<section class="screen">
-      <div class="duet-panel"><p>${key.title} · ${session.review?'回炉完成':passed?'挑战成功':'再练一组吧'}</p>
-        <h2>首答正确 ${session.score} / ${session.cards.length}</h2>
-        <p>重试成功 ${session.cards.length-session.score-session.skipped} 题 · 跳过 ${session.skipped} 题</p>
-        <small>${session.review?'回炉不计过关成绩':'首答正确 8 题即可过关，重试完成也计入今日目标。'}</small></div>
-      ${session.review?'':'<button class="btn btn--filled" data-action="duet-start">再练 10 题</button>'}
-      <button class="btn btn--tonal" data-action="navigate" data-route="#/mistakes">查看错题本</button>
-      <button class="btn btn--tonal" data-action="navigate" data-route="#/">返回关卡</button></section>`;
+    resultHeader();
+    const total=session.cards.length,final=total-session.skipped;
+    view.innerHTML=`<div class="screen">
+      <details class="finishReport"><summary>详细统计 / 教师报告</summary>
+        <div class="finishBody">
+          <p>${session.review?'回炉练习不计过关成绩':session.score>=8?'挑战成功':'独立首答正确 8 题即可过关'}</p>
+          <p>首次独立答对 ${session.score} / ${total} · 重试成功 ${final-session.score} 题 · 跳过 ${session.skipped} 题</p>
+          ${assignment?'':'<p>重试完成也计入今日目标。</p>'}
+          <button class="btn btn--tonal" data-action="navigate" data-route="#/mistakes">查看错题本</button>
+        </div>
+      </details>
+      <div class="finishActions"><button data-action="duet-start">继续练习</button>
+        <button data-action="navigate" data-route="#/">返回首页</button></div></div>`;
+    receipt(view.querySelector('.screen'),'识谱答题',(session.review?'双音回炉 · ':'双音 · ')+key.title,{
+      first:session.score,total,final,
+      note:!session.review&&!assignment&&session.score<8?'还差 '+(8-session.score)+' 题独立首答正确即可过关':''
+    });
     return;
   }
   const pair=session.current;
@@ -3891,6 +3914,12 @@ function handleAnswer(selection) {
   outcome.hinted = Boolean(card.hint);
   outcome.viewed = selection === null;
   delete card.hint;
+  // Presentation only. A correct tap after the inline hint still earns the existing grade.
+  const counts=state.session.receiptCounts ??= {first:0,final:0};
+  if(outcome.correct){
+    counts.final++;
+    if(outcome.firstAttempt && !outcome.hinted)counts.first++;
+  }
   if (outcome.hinted && correct) state.session.hinted += 1;
   if (outcome.viewed) state.session.viewed += 1;
   if(assignment!==level.id){
@@ -3979,6 +4008,7 @@ function finishGroup() {
     : null;
 
   state.lastResult = {
+    receiptCounts:session.receiptCounts,
     summary,
     level,
     nextLevel,
@@ -3996,6 +4026,12 @@ function finishGroup() {
 
 /* ---------- 结果页 ---------- */
 
+function resultHeader(){
+  renderAppBar({title:'练习完成',back:true});
+  $('#bottom-nav').hidden=true;
+  $('#view').classList.add('view--no-nav');
+}
+
 function renderResult() {
   const result = state.lastResult;
   if (!result) {
@@ -4012,8 +4048,7 @@ function renderResult() {
         ? '不错，错的音会再出现。'
         : '慢一点也没关系，先看清谱上位置。';
 
-  renderAppBar({ title: '本组结果', subtitle: level.title, back: true });
-  renderBottomNav('home');
+  resultHeader();
 
   const unlockBanner = newlyUnlockedLevel
     ? `<div class="unlock-banner">
@@ -4048,7 +4083,7 @@ function renderResult() {
         </div>
         <div class="requirement__row">
           <span class="requirement__check ${accuracy >= 0.9 ? 'is-done' : ''}">${accuracy >= 0.9 ? '✓' : ''}</span>
-          <span>最近一组正确率：${Math.round((accuracy || 0) * 100)}%（需 ≥ 90%）</span>
+          <span>最近一组评分（含提示）：${Math.round((accuracy || 0) * 100)}%（需 ≥ 90%）</span>
         </div>
         ${mastered >= total && accuracy < 0.9 ? '<div class="requirement__row">再练一组，把正确率提到 90% 就能解锁。</div>' : ''}
         ${accuracy >= 0.9 && mastered < total ? `<div class="requirement__row">正确率达标了，还差一些音达到 ${MASTERY_LEVEL} 级。</div>` : ''}
@@ -4092,22 +4127,14 @@ function renderResult() {
   const view = $('#view');
   view.innerHTML = `
     <div class="screen result-screen">
-      <section class="result-hero">
-        <div class="result-ring" style="${progressRingStyle(accuracyPercent)}" aria-hidden="true">
-          <div class="result-ring__inner">
-            <span class="result-ring__value">${accuracyPercent}%</span>
-            <span class="result-ring__label">正确率</span>
-          </div>
-        </div>
-        <h1 class="result-title">本组完成</h1>
-        <p class="result-sub">${esc(message)}${alreadyTag}</p>
-      </section>
-
+      <details class="finishReport"><summary>详细统计 / 教师报告</summary>
+      <div class="finishBody">
+      <p>${esc(message)}${alreadyTag}</p>
       ${unlockBanner}
       ${requirementBlock}
 
       <div class="stats-grid">
-        <div class="stat"><div class="stat__label">正确率</div><div class="stat__value">${accuracyPercent}%</div></div>
+        <div class="stat"><div class="stat__label">原评分（含提示）</div><div class="stat__value">${accuracyPercent}%</div></div>
         <div class="stat"><div class="stat__label">平均用时</div><div class="stat__value">${formatDuration(summary.avgMs)}</div></div>
         <div class="stat"><div class="stat__label">本组题数</div><div class="stat__value">${summary.total}</div></div>
         <div class="stat"><div class="stat__label">重做次数</div><div class="stat__value">${summary.retries}</div></div>
@@ -4124,20 +4151,21 @@ function renderResult() {
         ${missedHtml}
       </section>
 
-      <div class="share-row${canSystemShare() ? ' share-row--more' : ''}">
-        <button class="btn btn--tonal share-row__main" data-action="share-x">${icon('share')}分享成绩到 X</button>
-        <button class="btn btn--outline share-row__copy" data-action="share-copy" aria-label="复制成绩文字">复制</button>
-        ${canSystemShare() ? '<button class="btn btn--outline share-row__more" data-action="share-more" aria-label="用系统分享发到微信、QQ 等">更多分享</button>' : ''}
-      </div>
-
-      <div class="result-actions">
-        ${summary.focus
-          ? `<button class="btn btn--filled btn--block" data-action="start-focus">再练一组弱项</button>
-             <button class="btn btn--outline btn--block" data-action="navigate" data-route="#/">返回关卡</button>`
-          : `<button class="btn btn--filled btn--block" data-action="start-level" data-level="${level.id}">再来一组</button>
-             <button class="btn btn--outline btn--block" data-action="navigate" data-route="#/">返回关卡</button>`}
+      </div></details>
+      <div class="finishActions">
+        <button data-action="${summary.focus?'start-focus':'start-level'}" data-level="${level.id}">继续练习</button>
+        <button data-action="navigate" data-route="#/">返回首页</button>
       </div>
     </div>`;
+  const {first,final}=result.receiptCounts;
+  const note=assignment||summary.focus?'':newlyUnlockedLevel?'已解锁 · '+newlyUnlockedLevel.title:
+    nextLevel&&!statusAfter.completed&&!state.settings.unlockAll
+      ?(statusAfter.mastered<statusAfter.total?'解锁下一关还差 '+(statusAfter.total-statusAfter.mastered)+' 个音达到 '+MASTERY_LEVEL+' 级':'本组评分达到 90% 即可解锁下一关'):'';
+  receipt(view.querySelector('.screen'),'识谱答题',(level.order?'第 '+level.order+' 关 · ':'')+level.title,{
+    first,final,total:summary.total,note,
+    extra:'提示或重试后答对 '+(final-first)+' 题 · 未答对 '+(summary.total-final)+' 题',
+    share:`<button data-action="share-x">分享到 X</button>${canSystemShare()?'<button data-action="share-more">更多分享</button>':''}`
+  });
 
   summary.missed.forEach((item, index) => {
     const note = makeNote(item.string, item.fret, state.settings.accidentalStyle);
@@ -4159,8 +4187,7 @@ function buildShareText() {
   const result = state.lastResult;
   if (!result) return '';
   const { summary } = result;
-  const percent = Math.round(summary.accuracy * 100);
-  return `我在五线谱闪卡练习拿了 ${percent}%（${summary.firstCorrect}/${summary.total}），来试试？`;
+  return `五线谱闪卡 · 首次独立答对 ${result.receiptCounts.first}/${summary.total}，最终答对 ${result.receiptCounts.final}/${summary.total}。`;
 }
 
 function canSystemShare() {
@@ -4218,7 +4245,6 @@ function render({ scrollToTop = false, preserveScroll = false, focusView = false
     enterTask();
   } else if (route.name === 'duet') {
     renderDuet(route.key);
-    if(state.duet?.finished)receipt($('#view .screen'),'识谱答题','双音 · '+route.key.title,state.duet.score,state.duet.cards.length);
   } else if (route.name === 'quiz') {
     renderQuiz();
   } else if (route.name === 'mistakes') {
@@ -4227,8 +4253,6 @@ function render({ scrollToTop = false, preserveScroll = false, focusView = false
     renderSettings();
   } else if (route.name === 'result') {
     renderResult();
-    const r=state.lastResult;
-    if(r)receipt($('#view .screen')||$('#view'),'识谱答题',(r.level.order?'第 '+r.level.order+' 关 · ':'')+r.level.title,r.summary.firstCorrect,r.summary.total);
   } else {
     renderHome();
   }

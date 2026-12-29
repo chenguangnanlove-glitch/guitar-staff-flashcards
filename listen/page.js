@@ -305,12 +305,14 @@ function finish(){
     const data=report(questions,device(navigator.userAgent,navigator.maxTouchPoints),rates,rangeName,prior,duo?.label);
     byId('results').hidden=false;
     byId('summary').textContent=data.summary;
-    const {first,retry,skip:skipped,miss,timeout}=data.counts;
-    receipt(byId('results'),'识谱弹奏',rangeName,first,prior.total+index,first+retry);
-    byId('stats').innerHTML=[['首次正确',first],['提示或重试',retry],['跳过',skipped]]
-      .map(([label,count])=>'<div><b>'+count+'</b><p>'+label+'</p></div>').join('');
-    document.querySelector('#results h1').textContent='完成 '+(prior.total+index)+' 题 · 答对 '+correct;
+    const {first,retry,miss,timeout}=data.counts;
+    document.querySelector('header strong').textContent='练习完成';
+    byId('mic').hidden=true;
     const revisit=[...mistakes];
+    receipt(byId('results'),'识谱弹奏',rangeName,{
+      first,total:prior.total+index,final:first+retry,
+      note:!saved?'本机保存失败':revisit.length?'建议再练 · '+revisit.slice(0,2).join('、')+(revisit.length>2?' 等':''):''
+    });
     byId('recap').textContent=(revisit.length?'值得再练 · '+revisit.join('、'):retry?'提示后完成，继续加油':'本组全部首次答对')+(saved?'':' · 本机保存失败');
     byId('retryRow').hidden=!!duo||!saved||!loadPlaying().review.length;
     byId('ungraded').textContent='未判分 '+(miss+timeout)+' 次 · 不扣分';

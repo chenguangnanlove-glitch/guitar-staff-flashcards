@@ -11,16 +11,16 @@ body:has(.desk) .app-bar__inner{padding-block:12px}
 body:has(.desk) .view{padding-block:8px calc(14px + var(--safe-bottom))}
 body:has(.desk) .icon-btn{background:white}
 .desk{display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(10px,1.85svh,18px);max-width:500px;margin:auto}
-.desk button,.ink,.slip button,.teacher select{
+.desk button,.ink,.teacher select{
  border:1px solid var(--rule);background:white;color:inherit;cursor:pointer;
  padding:10px 13px;border-radius:14px;font:inherit;font-weight:600;box-shadow:var(--shadow131)
 }
-.desk article,.slip,.settings-screen details,#listenSample,.duet-panel,.staff-card,#duet-staff{
+.desk article,.settings-screen details,#listenSample,.duet-panel,.staff-card,#duet-staff{
  border:1px solid var(--rule);background:white;border-radius:22px;box-shadow:var(--shadow131)
 }
-.desk article,.slip,.teacher{padding:16px}
+.desk article,.teacher{padding:16px}
 .desk article b{font-size:19px}
-.desk small,.slip small{display:block;font-size:13px;color:#6a645b;font-weight:400;line-height:1.6;margin-top:3px}
+.desk small{display:block;font-size:13px;color:#6a645b;font-weight:400;line-height:1.6;margin-top:3px}
 .desk .modes,.tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
 .desk .modes button{text-align:left;border-radius:20px;padding:clamp(10px,3.5vw,17px);font-size:21px;position:relative}
 .desk .modes b{display:block;margin-top:6px;font-size:18px}
@@ -30,7 +30,7 @@ body:has(.desk) .icon-btn{background:white}
 .desk .line131 button{background:#f7ecd1;color:#74501a;border:0;padding:7px 10px;font-size:14px}
 .rail{display:flex;gap:8px;position:relative;overflow-x:auto;scrollbar-width:none}
 .rail button{flex:none;min-width:60px}
-.desk .rail [aria-pressed=true],.ink,.desk .ink,body .btn--filled,body #toggle,body:not(.paper) #toggle,.slip button:last-of-type{background:#263332;color:white;border:0}
+.desk .rail [aria-pressed=true],.ink,.desk .ink,body .btn--filled,body #toggle,body:not(.paper) #toggle{background:#263332;color:white;border:0}
 .ink,.desk .ink{font-size:19px;font-weight:700;border-radius:18px;width:100%;min-height:56px}
 .desk .ink:disabled{opacity:.65}
 .tools{grid-template-columns:repeat(4,1fr);gap:0}
@@ -44,9 +44,6 @@ body:has(.desk) .icon-btn{background:white}
 .desk details [aria-pressed=true]{background:#fff0c5}
 .desk dialog .ink{margin-top:16px}
 .teacher{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
-.slip{text-align:center;max-width:500px;margin:0 auto 14px;width:100%;line-height:1.7}
-.slip p{white-space:pre-line;margin-block:10px}
-.slip button{font-size:14px;padding:10px}
 #intro :is(#routes,#coverage,#courses,#pairMenu),#routes+.minor,#guideLink{display:none!important}
 #listenSample svg{width:100%;height:auto}
 #listenSample small{color:#655e50}
@@ -67,3 +64,44 @@ body:not(.paper):not(.custom) #actions #toggle,.paper:not(.custom) #actions #tog
 .paper #feedback:has(.wrong){background:#ffead5;border-radius:18px}
 .desk article #sample svg{display:block;max-height:clamp(138px,23svh,215px)}
 @media(max-height:750px){.desk{gap:9px}.desk article,.desk .modes button{padding:10px}.desk .ink{min-height:48px}.desk #sample svg{max-height:19svh}}
+
+/* Shared practice results */
+#view .finish131, #results.finish131 {
+  width:100%;max-width:480px;margin:0 auto;gap:12px;
+  font:16px/1.5 system-ui,"Noto Sans CJK SC",sans-serif;color:#263332;
+  min-height:calc(100svh - 120px - env(safe-area-inset-bottom));
+}
+.finishTop,.finishActions,.finishBody{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.finishCard,.finish131 details.finishReport,.finish131 details.finishShare{
+  background:white;border:1px solid #eee8dd;border-radius:19px;box-shadow:var(--shadow131);
+}
+.finishCard{padding:22px 14px;text-align:center}
+.finishLevel{font-size:15px;font-weight:650}
+.finishScore{display:grid;grid-template-columns:1fr 1fr;margin:24px 0;color:#686760;font-size:14px}
+.finishScore>div+div{border-left:1px solid #eee8dd}
+.finishScore strong{display:block;color:#253632;font-size:clamp(32px,9vw,40px);line-height:1.2;margin-bottom:5px;font-weight:750;font-variant-numeric:tabular-nums}
+.finishScore small{font-size:.62em;color:#686760}
+.finishDetail,.finishNote{font-size:14px;color:#665f52}
+.finishNote{margin-top:13px;padding-top:13px;border-top:1px solid #eee8dd;color:#386652}
+.finish131 summary{list-style:none;cursor:pointer;position:relative;padding:15px 20px;font-weight:600;font-size:16px}
+.finish131 summary::-webkit-details-marker{display:none}
+.finish131 summary:after{content:"";position:absolute;right:21px;top:40%;width:8px;height:8px;transform:rotate(45deg);border:solid currentColor;border-width:0 1.6px 1.6px 0}
+.finish131 details[open] summary:after{transform:rotate(225deg)}
+#results.finish131 details.finishShare,.finish131 details.finishShare{background:#f7edd5;color:#704f1c;border-color:#f1e3c4}
+.finishShare>div{display:grid;grid-template-columns:1fr 1fr;padding:0 10px 10px;gap:8px}
+.finishActions{margin-top:auto;padding-top:14px;gap:10px}
+.finishActions>*,.finishShare button{
+  display:grid;place-items:center;min-height:52px;padding:8px;border:1px solid #eae3d6;
+  border-radius:16px;text-decoration:none;background:white;color:#263332;cursor:pointer;font:600 17px/1.4 system-ui,sans-serif
+}
+.finishShare button{font-size:14px;min-height:44px;border-radius:12px}
+.finishActions>button:first-child,#results.finish131 #again{background:#263332;color:white;font-size:18px;border:0}
+.finishBody{padding:0 12px 14px;overflow-wrap:anywhere;font-size:14px}
+.finishBody .panel{padding:0;grid-template-columns:minmax(0,1fr)}
+.finishBody #report{min-width:0}
+.finish131 .finishBody .stat{min-width:0}
+body:has(#results.finish131) header strong{font-size:18px}
+@media(max-height:660px){
+  .finishCard{padding:15px 9px}.finishScore{margin:15px 0}
+  .finishActions{padding-top:2px}.finishActions>*{min-height:46px}
+}

@@ -39,15 +39,30 @@ export function duetRule(key,progress,classical,playing,settings){
     })))?'':'完成第 3 关（答题通关或弹奏本级全部音位独立首答正确）';
 }
 
-export function receipt(host,mode,title,first,total,final){
-  const box=document.createElement('section');
-  box.className='slip';
-  const percent=n=>n+'/'+total+' · '+Math.round(n/total*100)+'%';
-  const lines=['古典吉他识谱 · 练习回执',new Date().toLocaleDateString('zh-CN'),mode+' · '+title,'首次答对 '+percent(first)];
-  if(final!==undefined)lines.push('最终答对 '+percent(final));
-  box.innerHTML='<strong></strong><p></p><button>复制文字</button> <button>保存回执图片</button><small>仅在本机生成，请自行发送给老师</small>';
-  box.querySelector('strong').textContent=lines[0];
-  box.querySelector('p').textContent=lines.slice(1).join('\n');
+// Only the summary and sharing controls are shared. Each mode supplies its own report.
+export function receipt(host,mode,title,{first,total,final,note='',extra='',share=''}){
+  host.classList.add('finish131');
+  const box=document.createElement('div');
+  box.className='finishTop';
+  const rate=n=>Math.round(n/total*100)+'%';
+  const percent=n=>n+'/'+total+' · '+rate(n);
+  const lines=['古典吉他识谱 · 练习回执',new Date().toLocaleDateString('zh-CN'),mode+' · '+title,
+    '首次独立答对 '+percent(first),'最终答对 '+percent(final)];
+  const detail=extra || ('提示或重试后答对 '+(final-first)+' 题　·　跳过 '+(total-final)+' 题');
+  lines.push(detail);
+  box.innerHTML=`<div class="finishCard">
+    <div class="finishLevel"></div>
+    <div class="finishScore"><div><strong>${final}<small> / ${total}</small></strong>最终答对</div>
+    <div><strong>${rate(first)}</strong>首次独立正确率</div></div>
+    <div class="finishDetail"></div>
+    ${note?'<div class="finishNote"></div>':''}
+  </div>
+  <details class="finishShare"><summary>分享回执</summary>
+    <div><button type="button">复制文字</button><button type="button">保存回执图片</button>${share}</div>
+  </details>`;
+  box.querySelector('.finishLevel').textContent=mode+' · '+title;
+  box.querySelector('.finishDetail').textContent=detail;
+  if(note)box.querySelector('.finishNote').textContent=note;
   const [copy,save]=box.querySelectorAll('button');
   copy.onclick=async()=>{
     try{await navigator.clipboard.writeText(lines.join('\n'));copy.textContent='已复制';}
@@ -64,7 +79,8 @@ export function receipt(host,mode,title,first,total,final){
     if(logo?.naturalWidth)ctx.drawImage(logo,446,142,188,188);
     lines.forEach((line,i)=>{
       ctx.font=i===1?'38px sans-serif':'bold 56px sans-serif';
-      ctx.fillText(line,540,440+i*132,860);
+      if(i===5)ctx.font='36px sans-serif';
+      ctx.fillText(line,540,404+i*125,860);
     });
     const a=document.createElement('a');
     a.download='识谱练习回执.png';a.href=canvas.toDataURL();a.click();
