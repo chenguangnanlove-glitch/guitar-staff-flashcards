@@ -942,7 +942,7 @@ const DEFAULT_SETTINGS = Object.freeze({
   referenceLabel: 'name',
   boardOrientation: 'horizontal',
   dailyGoal: 10,
-  answerMode: 'solfege', // name | solfege | fretboard
+  answerMode: 'fretboard', // name | solfege | fretboard
   display: 'both', // name | solfege | both
   accidentalStyle: 'sharp', // sharp | flat
   stringHint: 'auto', // auto | always | never
@@ -1010,15 +1010,9 @@ function isHexColor(value) {
 
 function normalizeSettings(raw) {
   const source = raw && typeof raw === 'object' ? raw : {};
-  const sourceVersion = Number.isFinite(Number(source.version)) ? Number(source.version) : 1;
-  let answerMode = ANSWER_MODES.has(source.answerMode)
+  const answerMode = ANSWER_MODES.has(source.answerMode)
     ? source.answerMode
     : DEFAULT_SETTINGS.answerMode;
-  // v1 的默认是音名。升级到 v2 时，仍停留在旧默认的「音名」跟随新默认改为唱名；
-  // 之后用户主动选音名会写入 version 2，不会被再次改掉。
-  if (sourceVersion < SETTINGS_VERSION && answerMode === 'name') {
-    answerMode = DEFAULT_SETTINGS.answerMode;
-  }
   return {
     version: SETTINGS_VERSION,
     guided: source.guided === true,
@@ -1042,7 +1036,7 @@ function normalizeSettings(raw) {
 }
 
 function loadSettings() {
-  return normalizeSettings(readJSON(STORAGE_KEYS.settings, null) ?? {answerMode:'fretboard'});
+  return normalizeSettings(readJSON(STORAGE_KEYS.settings, null));
 }
 
 function saveSettings(settings) {
@@ -2587,9 +2581,7 @@ function applyTheme(hex) {
   root.style.setProperty('--primary-strong', strong);
   root.style.setProperty('--primary-rgb', `${primary.r}, ${primary.g}, ${primary.b}`);
 
-  const themeColor = document.querySelector('meta[name="theme-color"]');
-  if (themeColor) themeColor.setAttribute('content', primaryHex);
-
+  // The page and manifest own the browser chrome. Practice accents stay inside the app.
   return { primary: primaryHex, onPrimary, container, containerText, soft, outline, strong };
 }
 
@@ -2971,7 +2963,7 @@ function renderAppBar({ title, subtitle = '', back = false, actions = '' }) {
     <div class="app-bar__inner">
       ${back
         ? `<button class="icon-btn" data-action="back" aria-label="返回">${icon('back')}</button>`
-        : `<div class="brand-mark" aria-hidden="true"><img width="38" height="38" src="./icons/icon-b-192.png" alt=""></div>`}
+        : `<div class="brand-mark" aria-hidden="true"><img width="38" height="38" src="./icons/paper131-192.png" alt=""></div>`}
       <div class="app-bar__titles">
         <h1 class="app-bar__title">${esc(title)}</h1>
         ${subtitle ? `<p class="app-bar__subtitle">${esc(subtitle)}</p>` : ''}
@@ -3105,7 +3097,6 @@ function duetChoose(position) {
   if(assignment!==session.current.key.id && recordDuet(state.classical,session)) {
     streak(state.progress,session.outcome.clean);
     if(!saveDuetCompletion(state.classical,state.progress)) showSnackbar('本机存储不足，请导出备份。');
-    renderBottomNav(session.review?'mistakes':'home');
   }
   const message=duetMessage(session);
   $('#duet-status').textContent=message;
@@ -3133,7 +3124,7 @@ function renderDuet(key) {
   const view=$('#view');
   if(state.duet && state.duet.cards[0].key!==key)state.duet=null;
   const session=state.duet;
-  renderBottomNav(session?.review?'mistakes':'home');
+  $('#bottom-nav').hidden=true;
   if(!session) {
     renderAppBar({title:'双音练习',back:true});
     duetReference(view,key,false);
@@ -3253,34 +3244,30 @@ function renderHome(){
   renderAppBar({title:'古典吉他识谱',subtitle:'看五线谱，找到吉他上的音。',actions:'<button class="icon-btn" aria-label="设置" data-action="navigate" data-route="#/settings">'+icon('settings')+'</button>'});
   $('#bottom-nav').hidden=true;
   const groups=[...new Set(list.map(l=>l.group))];
-  const button=(l,i,row)=>`<button data-pick="${i}" aria-pressed="${idx===i}">${l.rule?'🔒 ':''}${row?l.label+'　'+l.title:l.key?l.title:idx===i?l.label:String(i+1).padStart(2,'0')}${row&&l.rule?'<small>'+l.rule+'</small>':''}</button>`;
+  const button=(l,i)=>`<button data-pick="${i}" aria-pressed="${idx===i}">${l.rule?'🔒 ':''}${l.label+'　'+l.title}${l.rule?'<small>'+l.rule+'</small>':''}</button>`;
   $('#view').innerHTML=`<section class="desk">
-    <div class="modes"><button aria-pressed="${!play}"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10a5.5 5.5 0 1 1 9.6-2.7"/><path d="M8 14V7a1.6 1.6 0 0 1 3.2 0v5.3-1a1.5 1.5 0 0 1 3 0v1.6-1a1.5 1.5 0 0 1 3 0v1.8-1a1.5 1.5 0 0 1 3 0V16c0 2.3-1.1 4.1-2.4 5.5H10L4 15a1.6 1.6 0 0 1 2.3-2.2L8 14Z"/></svg><b>识谱答题</b><small>${state.settings.answerMode==='fretboard'?'点指板':'选'+(state.settings.answerMode==='name'?'音名':'唱名')}，不用琴</small></button>
-      <button aria-pressed="${play}"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M9 22h6"/></svg><b>识谱弹奏</b><small>用真吉他，开麦判断</small></button></div>
-    <div class="line131"><b>${c.group}</b><button id="all">全部关卡　↑</button></div>
-    <div class="rail">${list.map((l,i)=>l.group===c.group?button(l,i,false):'').join('')}</div>
-    <article><b>${c.title}</b><small>${c.scope}</small><div id="sample"></div>${c.rule?'<small>🔒 '+c.rule+'</small>':''}</article>
+    <div class="modes"><button aria-pressed="${!play}"><b>识谱答题</b><small>${state.settings.answerMode==='fretboard'?'点指板':'选'+(state.settings.answerMode==='name'?'音名':'唱名')}，不用琴</small></button>
+      <button aria-pressed="${play}"><b>识谱弹奏</b><small>用真吉他，开麦判断</small></button></div>
+    <article><button id="all" aria-haspopup="dialog" aria-controls="sheet"><b>${c.label.replaceAll(" ","")} · ${c.title}</b>${icon("back")}</button><small>${c.scope}</small><div id="sample"></div>${c.rule?'<small>🔒 '+c.rule+'</small>':''}</article>
+    <button class="ink" id="go" ${c.rule?'disabled':''}>${c.rule?'🔒 尚未解锁':'开始练习'}</button>
     <div class="tools"><button data-action="navigate" data-route="#/mistakes">▤<small>错题本</small></button>
     <button id="today">◎<small>今日 ${daily.count}/${state.settings.dailyGoal}</small></button>
     <button id="fire">🔥<small>连对 ${s.run} 题</small></button><button id="days">◷<small>坚持 ${s.days} 天</small></button></div>
     ${state.settings.guided?'':'<button id="dismiss">选模式，选等级，点开始　　跳过 ×</button>'}
-    <button class="ink" id="go" ${c.rule?'disabled':''}>${c.rule?'🔒 尚未解锁':'开始练习　→'}</button>
     <dialog id="sheet"><div class="line131"><b>全部关卡 · ${play?'识谱弹奏':'识谱答题'}</b><button id="closeSheet">关闭 ×</button></div>
     ${play?'<small>7 级单音 · 共 24 个音位</small>':''}
-    ${groups.map(group=>`<details open><summary>${group}</summary>${list.map((l,i)=>l.group===group?button(l,i,true):'').join('')}</details>`).join('')}
+    ${groups.map(group=>`<details open><summary>${group}</summary>${list.map((l,i)=>l.group===group?button(l,i):'').join('')}</details>`).join('')}
     ${play?'<button class="ink" id="free">自由练习　→</button>':''}</dialog>
     <dialog id="daySheet"><b>每日练习</b>${goalMarkup()}<p>连续答对 ${s.run} 题 · 连续练习 ${s.days} 天</p><button data-action="navigate" data-route="#/settings">调整每日目标</button><form method="dialog"><button class="ink">返回首页</button></form></dialog>
   </section>`;
   const pair=c.key&&duetPool(c.key)[0];
   const pitch=pair?pair.low.pitch:play?makeNote(c.level.config.strings[0],['flat','sharp'].includes(c.level.config.mode)?2:0,c.level.config.mode).pitch:getLevelPool(c.level)[0].pitch;
-  drawStaff($('#sample'),pitch,{width:272,height:149,staveY:13,high:pair?.high.pitch,duetKey:c.key});
+  drawStaff($('#sample'),pitch,{width:210,height:150,staveY:13,high:pair?.high.pitch,duetKey:c.key});
   document.querySelectorAll('.modes button').forEach((b,i)=>b.onclick=()=>{playingMode=!!i;renderHome();});
   $('#all').onclick=()=>$('#sheet').showModal();
   $('#closeSheet').onclick=()=>$('#sheet').close();
   if(play)$('#free').onclick=()=>location.href='./listen/?level=free';
   for(const b of document.querySelectorAll('[data-pick]'))b.onclick=()=>{chosen[+play]=Number(b.dataset.pick);renderHome();};
-  const rail=$('.rail'),active=rail.querySelector('[aria-pressed=true]');
-  rail.scrollLeft=active.offsetLeft-rail.clientWidth/2+active.offsetWidth/2;
   for(const id of ['today','days','fire'])$('#'+id).onclick=()=>$('#daySheet').showModal();
   if($('#dismiss'))$('#dismiss').onclick=()=>{state.settings.guided=true;saveSettings(state.settings);renderHome();};
   $('#go').onclick=()=>launch(c,play);
@@ -3370,6 +3357,10 @@ function renderSettings() {
       aria-label="主色：${name}" title="${name}"></button>`).join('');
 
   const view = $('#view');
+  const playing=loadPlaying();
+  const historyRows=[...playing.history,...DUET_KEYS.flatMap(k=>playing.duets?.[k.id]?.history||[])]
+    .sort((a,b)=>b.at-a.at)
+    .map(h=>`<p>${new Date(h.at).toLocaleDateString()} · ${esc(h.label)}<br>首次正确 ${h.first} · 提示或重试 ${h.retry} · 跳过 ${h.skip}</p>`).join('');
   const active = view.querySelector('.settings-screen details[open]')?.id;
   const mode = {name:'音名',solfege:'唱名',fretboard:'指板'};
   const palette = COLOR_PRESETS.find(c=>c.value===settings.primaryColor)?.name || '自定义';
@@ -3522,6 +3513,20 @@ function renderSettings() {
           <p><strong>作者：</strong>南 · 一个拿 AI 做实验的吉他手 · <a href="${AUTHOR_X_URL}" target="_blank" rel="noopener">X @nan_chen618</a></p>
         </div>
       </section>
+      </details>
+      ${group('playingHistory','弹奏历史与复习','单音与双音记录')}
+        <section class="settings-section lab-links">
+          ${playing.review.length?`<a href="./listen/#review">复习错音 · ${playing.review.length} 个</a>`:''}
+          ${historyRows||'<p>完成一组弹奏后，这里会显示练习记录。</p>'}
+        </section>
+      </details>
+      ${group('lab','实验室','麦克风与双音测试')}
+        <section class="settings-section lab-links">
+          <p>测试不计成绩。声音只在本机分析，参数仅在本次测试生效。</p>
+          <a href="./listen/?lab=mic">麦克风与灵敏度</a>
+          <a href="./listen/pair/?guide=1">双音引导测试与诊断</a>
+          <a href="./listen/pair/?explore=1">双音自由探索</a>
+        </section>
       </details>
       <details id="teacher"><summary>教师工具</summary><section class="teacher">
       <label for="teachMode">练习模式</label><select id="teachMode" aria-label="模式"><option value="quiz">识谱答题</option><option value="play">识谱弹奏</option></select>
@@ -3711,7 +3716,7 @@ function renderQuiz() {
     actions: `<span class="quiz-range${showString ? ' is-specified' : ''}">${context}</span><span class="quiz-count">${count}</span>`,
     back: true,
   });
-  renderBottomNav('home');
+  $('#bottom-nav').hidden=true;
 
   const answerArea = feedback ? renderFeedback(feedback) : renderAnswerArea(card, level);
   const staffAria = staffAriaDescription(card.note.pitch, {
@@ -3741,15 +3746,15 @@ function renderQuiz() {
     </div>`;
 
   drawStaff($('#quiz-staff'), card.note.pitch, {
-    width: 320,
+    width: 244,
     height: 200,
     staveY: 40,
-    noteStartX: 162,
+    noteStartX: 123,
     // 高音谱表的真实笔画（含弦号徽标）实测占 y≈41–163.5：最高音 E6 的
     // 上加线顶到 41，最低音 E3 的三条下加线底到 163.5。其余高度是 VexFlow
     // clef 字形的包围盒虚高。上下各留 8px 后取 33–172，既能去掉原先
     // 上下各约 50px 的空白，又不会切掉加线或升降号。
-    viewBox: { x: 0, y: 33, width: 320, height: 139 },
+    viewBox: { x: 0, y: 33, width: 244, height: 139 },
     showStringBadge: showString,
     stringNumber: card.note.string,
     state: feedback ? (feedback.correct ? 'correct' : 'wrong') : 'neutral',
@@ -4854,7 +4859,7 @@ function showGuide() {
   }
   function page(i) {
     const [title, text, hint] = pages[i];
-    dialog.innerHTML = `<div><header><img width="38" height="38" src="./icons/icon-b-192.png" alt="">新手引导　${i+1} / 3<button id="skip">跳过</button></header>
+    dialog.innerHTML = `<div><header><img width="38" height="38" src="./icons/paper131-192.png" alt="">新手引导　${i+1} / 3<button id="skip">跳过</button></header>
       <section aria-hidden="true">${repeat(3,k=>`<i class="${k<=i?'done':''}"></i>`)}</section></div>
       <div><h2 id="guide-title" tabindex="-1">${title}</h2><p>${text}</p></div>
       <div><article><footer role="status" aria-atomic="true"></footer></article><aside>${hint}</aside></div>

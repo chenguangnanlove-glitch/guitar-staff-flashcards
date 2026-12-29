@@ -1,5 +1,5 @@
 /* 吉他五线谱闪卡 — 离线缓存。版本变化时更新 CACHE_NAME。 */
-const CACHE_NAME = 'guitar-staff-flashcards-v1.3.1-paper';
+const CACHE_NAME = 'guitar-staff-flashcards-v1.3.1-paper-icons';
 const APP_SHELL = [
   './',
   './index.html',
@@ -15,7 +15,8 @@ const APP_SHELL = [
   './pitch/vendor/fft-4.0.4.js',
   './pitch/vendor/FFT-LICENSE.txt',
   './pitch/vendor/Pitchy-LICENSE.txt',
-  './manifest.webmanifest',
+  // Refresh the installed app metadata even while an older HTTP response is fresh.
+  new Request(new URL('./manifest.webmanifest', self.location.href), {cache:'reload'}),
   './css/styles.css',
   './js/paper.js',
   './css/paper.css',
@@ -33,13 +34,13 @@ const APP_SHELL = [
   './js/pwa.js',
   './vendor/vexflow.js',
   './favicon.ico',
-  './icons/icon-b-192.png',
-  './icons/icon-b-512.png',
-  './icons/icon-b-maskable-512.png',
-  './icons/apple-touch-icon.png',
-  './icons/favicon-32.png',
-  './icons/favicon-16.png',
-  './icons/favicon.ico',
+  './icons/paper131-192.png',
+  './icons/paper131-512.png',
+  './icons/paper131-maskable-512.png',
+  './icons/paper131-apple-touch-icon.png',
+  './icons/paper131-favicon-32.png',
+  './icons/paper131-favicon-16.png',
+  './icons/paper131-favicon.ico',
 ];
 
 self.addEventListener('install', (event) => {

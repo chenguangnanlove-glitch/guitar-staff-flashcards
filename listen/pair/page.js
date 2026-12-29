@@ -189,6 +189,7 @@ function select(){
 }
 $('group').onchange=select;
 for(const [id,step] of [['prev',-1],['next',1]])$(id).onclick=()=>{$('group').selectedIndex+=step;select();};
+$('resetRise').onclick=()=>{$('rise').value=$('rise').defaultValue;$('rise').oninput();};
 $('rise').oninput=()=>{$('db').textContent=$('rise').value+' dB';current?.engine?.reset();};
 const help='微信请点右上角，在 Safari 或 Chrome 中打开。';
 function stop(message='已关麦，点击重新开启'){

@@ -8,7 +8,9 @@ import {deck,device,name,record,report,pool,targetName,finishSet,routes} from '.
 import {applyTheme} from '../js/theme.js';
 import {loadSettings,loadPlaying,savePlaying} from '../js/storage.js';
 
-const mode=new URLSearchParams(location.search).get('duet');
+const params=new URLSearchParams(location.search);
+const lab=params.get('lab')==='mic';
+const mode=lab?null:params.get('duet');
 const duo=mode?await import('./pair/practice.js'):null;
 const key=duo?.keyFor(mode);
 const newBatch=()=>duo?duo.exercise(key):deck(selection);
@@ -18,7 +20,7 @@ if(settings.primaryColor!=='#417661')document.body.classList.add('custom');
 const byId=id=>document.getElementById(id);
 if(duo){
   document.body.classList.add('duets');
-  byId('pairMenu').hidden=byId('guideLink').hidden=false;
+  byId('pairMenu').hidden=false;
   byId('clarity').closest('label').hidden=true;
   byId('rise').value=7;
   document.querySelector('header strong').textContent='双音练习';
@@ -56,10 +58,6 @@ DUET_KEYS.forEach((k,i)=>{
   byId('courses').children[i].append(small);
   if(key===k)byId('pairCount').textContent=caption;
 });
-if(duo){
-  byId('review').hidden=true;
-  byId('history').querySelector('summary').textContent=key.title+' · 弹奏历史　⌄';
-}
 const modeLabel={natural:'自然音',all:'混合',sharp:'升号',flat:'降号'};
 let route=routes[0];
 if(!duo)Object.assign(selection,route.config);
@@ -88,7 +86,6 @@ function updateSelection(){
   byId('empty').hidden=pool(selection).length>0;
   toggle.disabled=!fontsReady||!byId('empty').hidden;
   buttonLabel.textContent='开始弹奏';
-  byId('review').textContent=review?'退出复习':'复习错音 · '+progress.review.length+' 个';
 }
 function choose(values,next=null){
   route=next;
@@ -113,19 +110,6 @@ for(const [key,list] of [['strings',allStrings],['frets',[0,1,2,3]]]){
   }
 }
 byId('openStrings').onclick=()=>choose({strings:allStrings,frets:[0],mode:'natural'});
-byId('review').disabled=!progress.review.length;
-byId('review').onclick=()=>{
-  byId('scope').open=false;
-  choose(selection.review?{}:{strings:allStrings,frets:[0,1,2,3],review:progress.review});
-  byId('history').open=false;
-  toggle.focus();
-};
-for(const h of [...progress.history].reverse()){
-  const row=document.createElement('p');
-  row.textContent=new Date(h.at).toLocaleDateString()+' · '+h.label+' · 首次正确 '+h.first+'，提示或重试 '+h.retry+'，跳过 '+h.skip;
-  byId('log').append(row);
-}
-if(!progress.history.length)byId('log').textContent='完成一组后，这里会显示最近 30 组记录。';
 byId('played').textContent='已练 '+progress.played.length+' / 24 个音';
 byId('mastery').value=progress.played.length;
 let index=0, timer=null, lastTick=null, armed=false;
@@ -372,11 +356,12 @@ function feedback(text='',kind=''){
   verdict.className=kind;
   byId('feedback').className='feedback '+({wrong:'red',pitch:'gold',missed:'grey'}[kind]||'');
 }
-const help='微信请点右上角「…」，在系统浏览器打开。苹果用 Safari，安卓用 Chrome。';
+const help='若无法开麦，请用系统浏览器打开。';
 
 function show(name, text) {
   byId('feedback').hidden=false;
   byId('feedback').classList.toggle('listening',name==='等待新拨弦'&&!verdict.textContent&&text==='请弹高亮的音');
+  if(!lab && (text==='请弹高亮的音'||text==='同时弹中间高亮的两个音'||text==='止弦后再弹'))name='';
   if (title.textContent !== name) title.textContent = name;
   if (hint.textContent !== text) hint.textContent = text;
 }
@@ -401,7 +386,7 @@ function stop(name = '麦克风已关闭', text = '点击开麦继续练习。')
   mic(false);
   skip.hidden=true;
   probe.disabled=false;
-  probe.textContent='测试麦克风';
+  probe.textContent='开麦测试';
   buttonLabel.textContent = byId('intro').hidden?'开麦继续':'开始弹奏';
   toggle.setAttribute('aria-pressed','false');
   if(timer!==null)advance();
@@ -413,7 +398,7 @@ function stop(name = '麦克风已关闭', text = '点击开麦继续练习。')
   }
 }
 async function start(testing=false) {
-  if(rule && !temporary)return;
+  if(testing!==lab || (rule && !temporary))return;
   byId('notice').textContent='';
   snapshot.textContent='';
   feedback();
@@ -462,7 +447,6 @@ async function start(testing=false) {
       return;
     }
     debug.open=false;
-    byId('guideLink').hidden=true;
     byId('optional').hidden=true;
     buttonLabel.textContent='暂停';
     document.body.classList.add('paper');
@@ -473,7 +457,6 @@ async function start(testing=false) {
     byId('end').hidden=byId('suggest').hidden=false;
     document.querySelector('header strong').textContent=route?rangeName:selection.review?'错音复习':'自由练习';
     byId('tip').textContent='弹中间高亮的音 · 答对后自动前进';
-    byId('history').hidden=true;
     questions??=newBatch();
     rates.add(session.ctx.sampleRate);
     draw();
@@ -505,7 +488,15 @@ window.addEventListener('pagehide', () => {stop();saveCompleted();});
 document.addEventListener('freeze', () => stop());
 
 toggle.disabled=true;
-const params=new URLSearchParams(location.search);
+if(lab){
+  document.body.classList.add('lab');
+  document.querySelector('header strong').textContent='麦克风测试';
+  byId('back').href='../#/settings';
+  byId('back').setAttribute('aria-label','返回设置');
+  byId('intro').hidden=byId('actions').hidden=true;
+  debug.hidden=false;
+  debug.open=true;
+}
 const selected=routes.find(r=>r.id===params.get('level'));
 if(!duo && params.get('level')==='free' && !params.has('strings')){
   choose({mode:'all'});byId('scope').open=true;
@@ -517,9 +508,9 @@ else if(params.get('level')==='free' && Object.hasOwn(modeLabel,params.get('mode
 }else updateSelection();
 if(!duo && location.hash==='#review'){
   history.replaceState(null,'',location.pathname);
-  if(progress.review.length)byId('review').click();
+  if(progress.review.length)choose({strings:allStrings,frets:[0,1,2,3],review:progress.review});
 }
-ensureStaffFonts().then(()=>{
+if(!lab)ensureStaffFonts().then(()=>{
   fontsReady=true;
   updateSelection();
   const preview=document.createElement('section');
@@ -534,11 +525,10 @@ ensureStaffFonts().then(()=>{
   const refresh=()=>{
     const n=duo?playingPairs(key)[0]:pool(selection)[0];
     preview.innerHTML='<h2>'+rangeName+'</h2><div></div>';
-    if(n)renderStaff(preview.querySelector('div'),duo?n.low.pitch:n.pitch,{high:n.high?.pitch,duetKey:key,width:272,height:150,staveY:13});
+    if(n)renderStaff(preview.querySelector('div'),duo?n.low.pitch:n.pitch,{high:n.high?.pitch,duetKey:key,width:208,height:150,staveY:13});
   };
   refresh();
   byId('intro').addEventListener('click',refresh);
-  byId('review').addEventListener('click',refresh);
 });
 const options={...defaults};
 function configure() {

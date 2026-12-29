@@ -82,8 +82,6 @@ export function applyTheme(hex) {
   root.style.setProperty('--primary-strong', strong);
   root.style.setProperty('--primary-rgb', `${primary.r}, ${primary.g}, ${primary.b}`);
 
-  const themeColor = document.querySelector('meta[name="theme-color"]');
-  if (themeColor) themeColor.setAttribute('content', primaryHex);
-
+  // The page and manifest own the browser chrome. Practice accents stay inside the app.
   return { primary: primaryHex, onPrimary, container, containerText, soft, outline, strong };
 }

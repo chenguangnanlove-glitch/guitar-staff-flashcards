@@ -1,6 +1,9 @@
 <!doctype html><html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'self';worker-src 'self';connect-src 'self';style-src 'unsafe-inline';font-src 'self' data:;img-src 'self' data:">
+<meta name="theme-color" content="#faf7ef">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="../../icons/paper131-favicon.ico">
 <title>双音实测 · 第一把位</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f7f3e9;color:#26313c;font:16px/1.5 system-ui,sans-serif}main{max-width:480px;margin:auto;padding:16px}
@@ -43,7 +46,7 @@ summary{cursor:pointer;padding:12px 0}#ref p{color:#564018}
 #saved{overflow-wrap:anywhere}
 @media(max-height:680px){main{padding:10px 14px}header{padding-bottom:8px;margin-bottom:6px}#result{font-size:23px}#heard{font-size:15px}#box{min-height:108px}#ref summary{padding:4px}}
 </style></head><body><main hidden>
-<header><div class="row"><a href="../../" aria-label="返回首页">←</a><h1>双音实测</h1></div><small id="mic">麦克风已关</small></header>
+<header><div class="row"><a href="../../#/settings" aria-label="返回设置">←</a><h1>双音实测</h1></div><small id="mic">麦克风已关</small></header>
 <div id="guide"><div class="row"><b id="step"></b><small id="task"></small></div><div id="progress" aria-hidden="true"></div></div>
 <div class="row" id="explore" hidden><button id="prev" aria-label="上一组">‹</button><select id="group" aria-label="选择组合"></select><button id="next" aria-label="下一组">›</button></div>
 <div id="staff"></div>
@@ -61,7 +64,7 @@ summary{cursor:pointer;padding:12px 0}#ref p{color:#564018}
 <div class="row"><button data-tag="对">弹对双音</button><button data-tag="错">错音或漏音</button><button data-tag="未知">不确定</button></div><p id="truth"></p></div>
 
 <label>起音门槛 <output id="db">7 dB</output> · 越低越灵敏<input id="rise" type="range" min="4" max="15" value="7"></label>
-<p id="diag"></p><p id="tip">两音要同时持续约 0.3 秒。八度和重叠泛音可能无法分开。只标记刚刚这一次。实际动作未确认时不推断误判率。</p>
+<button id="resetRise">恢复默认值</button><p id="diag"></p><p id="tip">两音要同时持续约 0.3 秒。八度和重叠泛音可能无法分开。只标记刚刚这一次。实际动作未确认时不推断误判率。</p>
 <textarea id="log" readonly aria-label="实验记录"></textarea></details>
 <details id="mode"><summary>其他实测方式</summary><a href="?explore=1" id="modeLink">进入 20 组自由探索</a><p>切换会清空本页记录，请先复制。</p></details><small id="offline"></small>
 </main><script src="../../vendor/vexflow.js"></script><script type="module" src="./page.js"></script></body></html>

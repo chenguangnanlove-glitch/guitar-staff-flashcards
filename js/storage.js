@@ -40,7 +40,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   referenceLabel: 'name',
   boardOrientation: 'horizontal',
   dailyGoal: 10,
-  answerMode: 'solfege', // name | solfege | fretboard
+  answerMode: 'fretboard', // name | solfege | fretboard
   display: 'both', // name | solfege | both
   accidentalStyle: 'sharp', // sharp | flat
   stringHint: 'auto', // auto | always | never
@@ -108,15 +108,9 @@ function isHexColor(value) {
 
 export function normalizeSettings(raw) {
   const source = raw && typeof raw === 'object' ? raw : {};
-  const sourceVersion = Number.isFinite(Number(source.version)) ? Number(source.version) : 1;
-  let answerMode = ANSWER_MODES.has(source.answerMode)
+  const answerMode = ANSWER_MODES.has(source.answerMode)
     ? source.answerMode
     : DEFAULT_SETTINGS.answerMode;
-  // v1 的默认是音名。升级到 v2 时，仍停留在旧默认的「音名」跟随新默认改为唱名；
-  // 之后用户主动选音名会写入 version 2，不会被再次改掉。
-  if (sourceVersion < SETTINGS_VERSION && answerMode === 'name') {
-    answerMode = DEFAULT_SETTINGS.answerMode;
-  }
   return {
     version: SETTINGS_VERSION,
     guided: source.guided === true,
@@ -140,7 +134,7 @@ export function normalizeSettings(raw) {
 }
 
 export function loadSettings() {
-  return normalizeSettings(readJSON(STORAGE_KEYS.settings, null) ?? {answerMode:'fretboard'});
+  return normalizeSettings(readJSON(STORAGE_KEYS.settings, null));
 }
 
 export function saveSettings(settings) {

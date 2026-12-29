@@ -38,7 +38,7 @@ const HEADERS = `# 由 scripts/build-static.mjs 生成，请勿手改。
 
 /manifest.webmanifest
   Content-Type: application/manifest+json; charset=utf-8
-  Cache-Control: public, max-age=3600
+  Cache-Control: no-cache
 
 # 脚本与样式没有文件名哈希，必须每次校验，否则发版后可能新旧混用。
 /js/*

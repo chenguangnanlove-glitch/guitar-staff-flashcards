@@ -35,6 +35,14 @@ test('manifest 字段与图标文件完整', () => {
   assert.equal(manifest.display, 'standalone');
   assert.equal(manifest.start_url, './index.html');
   assert.equal(manifest.scope, './');
+  assert.equal(manifest.theme_color, '#faf7ef');
+  assert.equal(manifest.background_color, manifest.theme_color);
+  for(const entry of ['index.html','listen/index.html','listen/pair/index.html','pitch/index.html']){
+    assert.ok(readFileSync(resolve(ROOT,entry),'utf8').includes('name="theme-color" content="#faf7ef"'));
+  }
+  for(const icon of [...manifest.icons,...manifest.shortcuts.flatMap(x=>x.icons||[])]){
+    assert.ok(icon.src.startsWith('./icons/paper131-'));
+  }
   assert.ok(manifest.icons.some((icon) => icon.sizes === '192x192'));
   assert.ok(manifest.icons.some((icon) => icon.sizes === '512x512'));
   assert.ok(manifest.icons.some((icon) => icon.purpose === 'maskable'));
@@ -111,7 +119,7 @@ test('Service Worker 能安装、命中导航缓存并清理旧缓存', async ()
 
   const context = {
     self: {
-      location: { origin: 'http://localhost' },
+      location: new URL('sw.js', BASE),
       addEventListener(type, handler) { listeners[type] = handler; },
       skipWaiting() { context.skipped = true; },
       clients: { claim() { return Promise.resolve(); } },
@@ -136,7 +144,7 @@ test('Service Worker 能安装、命中导航缓存并清理旧缓存', async ()
   assert.ok(requests.length > 10);
   assert.ok(requests.some((url) => url.endsWith('/vendor/vexflow.js')));
   assert.ok(requests.some((url) => url.endsWith('/js/app.js')));
-  assert.ok(requests.some((url) => url.endsWith('/icons/icon-b-512.png')));
+  assert.ok(requests.some((url) => url.endsWith('/icons/paper131-512.png')));
 
   let navigationPromise;
   listeners.fetch({
@@ -168,7 +176,8 @@ test('Service Worker 的缓存清单覆盖全部应用脚本与图标', () => {
   }
   assert.ok(sw.includes('./css/styles.css'));
   assert.ok(sw.includes('./vendor/vexflow.js'));
-  for (const icon of readdirSync(resolve(ROOT, 'icons'))) {
+  // Legacy files remain available to installations which still use the old manifest.
+  for (const icon of readdirSync(resolve(ROOT, 'icons')).filter(name=>name.startsWith('paper131-'))) {
     assert.ok(sw.includes(`./icons/${icon}`), `预缓存包含 icons/${icon}`);
   }
 });
@@ -214,7 +223,7 @@ test('导航不使用被重定向过的缓存响应（Cloudflare 把 /index.html
 
   const context = {
     self: {
-      location: { origin: 'http://localhost' },
+      location: new URL('sw.js', BASE),
       addEventListener(type, handler) { listeners[type] = handler; },
       skipWaiting() {},
       clients: { claim() { return Promise.resolve(); } },
