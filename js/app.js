@@ -394,7 +394,7 @@ function renderDuet(key) {
     resultHeader();
     const total=session.cards.length,final=total-session.skipped;
     view.innerHTML=`<div class="screen">
-      <details class="finishReport"><summary>详细统计 / 教师报告</summary>
+      <details class="finishReport"><summary>详细统计</summary>
         <div class="finishBody">
           <p>${session.review?'回炉练习不计过关成绩':session.score>=8?'挑战成功':'独立首答正确 8 题即可过关'}</p>
           <p>首次独立答对 ${session.score} / ${total} · 重试成功 ${final-session.score} 题 · 跳过 ${session.skipped} 题</p>
@@ -506,8 +506,8 @@ function renderHome(){
   const groups=[...new Set(list.map(l=>l.group))];
   const button=(l,i,row)=>`<button data-pick="${i}" aria-pressed="${idx===i}">${l.rule?'🔒 ':''}${row?l.label+'　'+l.title:l.key?l.title:idx===i?l.label:String(i+1).padStart(2,'0')}${row&&l.rule?'<small>'+l.rule+'</small>':''}</button>`;
   $('#view').innerHTML=`<section class="desk">
-    <div class="modes"><button aria-pressed="${!play}">♬<b>识谱答题</b><small>${state.settings.answerMode==='fretboard'?'点指板':'选'+(state.settings.answerMode==='name'?'音名':'唱名')}，不用琴</small></button>
-      <button aria-pressed="${play}">♩<b>识谱弹奏</b><small>用真吉他，开麦判断</small></button></div>
+    <div class="modes"><button aria-pressed="${!play}"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10a5.5 5.5 0 1 1 9.6-2.7"/><path d="M8 14V7a1.6 1.6 0 0 1 3.2 0v5.3-1a1.5 1.5 0 0 1 3 0v1.6-1a1.5 1.5 0 0 1 3 0v1.8-1a1.5 1.5 0 0 1 3 0V16c0 2.3-1.1 4.1-2.4 5.5H10L4 15a1.6 1.6 0 0 1 2.3-2.2L8 14Z"/></svg><b>识谱答题</b><small>${state.settings.answerMode==='fretboard'?'点指板':'选'+(state.settings.answerMode==='name'?'音名':'唱名')}，不用琴</small></button>
+      <button aria-pressed="${play}"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M9 22h6"/></svg><b>识谱弹奏</b><small>用真吉他，开麦判断</small></button></div>
     <div class="line131"><b>${c.group}</b><button id="all">全部关卡　↑</button></div>
     <div class="rail">${list.map((l,i)=>l.group===c.group?button(l,i,false):'').join('')}</div>
     <article><b>${c.title}</b><small>${c.scope}</small><div id="sample"></div>${c.rule?'<small>🔒 '+c.rule+'</small>':''}</article>
@@ -540,7 +540,7 @@ function teacherTools(){
   const mode=$('#teachMode'),level=$('#teachLevel');
   mode.onchange=()=>level.innerHTML=courses(mode.value==='play').map(c=>`<option value="${c.id}">${c.label} · ${c.title}</option>`).join('');
   mode.onchange();
-  $('#teachCopy').onclick=()=>copyText(new URL('./#/task/'+mode.value+'/'+level.value,location.href).href,{doneMessage:'练习链接已复制'});
+  $('#teachCopy').onclick=()=>copyText(new URL('./#/task/'+mode.value+'/'+level.value,location.href).href,{doneMessage:'作业链接已复制'});
 }
 function enterTask(){
   const [, ,mode,id]=location.hash.split('/');
@@ -548,7 +548,7 @@ function enterTask(){
   if(!c || !['play','quiz'].includes(mode))return navigate('#/',{replace:true});
   playingMode=play;
   assignment=c.rule?id:null;
-  renderAppBar({title:'老师发来的练习',back:true});
+  renderAppBar({title:'本次练习',back:true});
   $('#bottom-nav').hidden=true;
   $('#view').innerHTML=`<section class="desk"><article><small>识谱${play?'弹奏':'答题'} · ${c.label}</small><h2>${c.title}</h2>${c.rule?'<p>临时练习，不改变解锁进度</p>':''}${play?'<p>请先调琴，开麦后仅在本机判断，不保存或上传录音。</p>':''}</article><button class="ink" id="accept">开始练习　→</button></section>`;
   $('#accept').onclick=()=>launch(c,play,true);
@@ -774,9 +774,9 @@ function renderSettings() {
         </div>
       </section>
       </details>
-      <details id="teacher"><summary>教师工具 · 布置练习</summary><section class="teacher">
-      <select id="teachMode" aria-label="模式"><option value="quiz">识谱答题</option><option value="play">识谱弹奏</option></select>
-      <select id="teachLevel" aria-label="关卡"></select><p>未解锁关卡仅供临时练习，不改变进度。</p><button class="ink" id="teachCopy">复制练习链接</button></section></details>
+      <details id="teacher"><summary>教师工具</summary><section class="teacher">
+      <label for="teachMode">练习模式</label><select id="teachMode" aria-label="模式"><option value="quiz">识谱答题</option><option value="play">识谱弹奏</option></select>
+      <label for="teachLevel">指定关卡</label><select id="teachLevel" aria-label="关卡"></select><p>学生打开链接即可进入指定关卡。未解锁的关卡仅供临时练习，不改变进度。</p><button class="ink" id="teachCopy">复制作业链接</button></section></details>
       <small>古典吉他识谱 · 版本 ${APP_VERSION}</small>
     </div>`;
   teacherTools();
@@ -1378,7 +1378,7 @@ function renderResult() {
   const view = $('#view');
   view.innerHTML = `
     <div class="screen result-screen">
-      <details class="finishReport"><summary>详细统计 / 教师报告</summary>
+      <details class="finishReport"><summary>详细统计</summary>
       <div class="finishBody">
       <p>${esc(message)}${alreadyTag}</p>
       ${unlockBanner}

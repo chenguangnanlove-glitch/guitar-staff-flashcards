@@ -47,8 +47,10 @@ body:has(.desk) .icon-btn{background:white}
 #intro :is(#routes,#coverage,#courses,#pairMenu),#routes+.minor,#guideLink{display:none!important}
 #listenSample svg{width:100%;height:auto}
 #listenSample small{color:#655e50}
-.paper #staff:before{background:#fff1af;border-radius:18px;width:20%}
-.paper #staff:after{display:none}
+.desk .modes svg{display:block}
+.teacher label{font-size:14px;font-weight:600;margin-bottom:-6px}
+.teacher select{width:100%;min-width:0}
+.teacher p{font-size:14px;line-height:1.6;color:var(--text-muted)}
 body .feedback--correct{background:#dcf3e7}
 body .feedback--wrong,.retry-hint{background:#ffead5;color:#8b481a}
 .segment.segment--current{background:#e3a52c}

@@ -184,11 +184,18 @@ function staffWindow(){
     const g=ctx.openGroup('flow');
     g.classList.add('flow');
     g.setAttribute('opacity',i<0 ? .32 : i===1 ? .79 : 1);
-    const color=i?'#252621':'#995900';
+    const color=i?'#656963':'#222c29';
     note.setStyle({fillStyle:color,strokeStyle:color});
-    stave.setNoteStartX(93+49*i-(q.sign?15:0));
+    stave.setNoteStartX(86+44*i-(q.sign?15:0));
     vf.Formatter.FormatAndDraw(ctx,stave,[note]);
     ctx.closeGroup();
+    if(i===0){
+      // Anchor the highlight to the rendered notehead, including accidental spacing.
+      const band=document.createElementNS(svg.namespaceURI,'rect');
+      const attrs={x:note.getAbsoluteX()+6-17,y:5,width:34,height:124,rx:9,fill:'#fff1af',stroke:'none'};
+      for(const [attr,value] of Object.entries(attrs))band.setAttribute(attr,value);
+      svg.prepend(band);
+    }
   }
   byId('staff').replaceChildren(svg);
 }

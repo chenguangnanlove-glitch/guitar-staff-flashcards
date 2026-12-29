@@ -46,7 +46,7 @@ export function receipt(host,mode,title,{first,total,final,note='',extra='',shar
   box.className='finishTop';
   const rate=n=>Math.round(n/total*100)+'%';
   const percent=n=>n+'/'+total+' · '+rate(n);
-  const lines=['古典吉他识谱 · 练习回执',new Date().toLocaleDateString('zh-CN'),mode+' · '+title,
+  const lines=['古典吉他识谱 · 练习成绩',new Date().toLocaleDateString('zh-CN'),mode+' · '+title,
     '首次独立答对 '+percent(first),'最终答对 '+percent(final)];
   const detail=extra || ('提示或重试后答对 '+(final-first)+' 题　·　跳过 '+(total-final)+' 题');
   lines.push(detail);
@@ -57,8 +57,8 @@ export function receipt(host,mode,title,{first,total,final,note='',extra='',shar
     <div class="finishDetail"></div>
     ${note?'<div class="finishNote"></div>':''}
   </div>
-  <details class="finishShare"><summary>分享回执</summary>
-    <div><button type="button">复制文字</button><button type="button">保存回执图片</button>${share}</div>
+  <details class="finishShare"><summary>分享成绩</summary>
+    <div><button type="button">复制文字</button><button type="button">保存成绩图片</button>${share}</div>
   </details>`;
   box.querySelector('.finishLevel').textContent=mode+' · '+title;
   box.querySelector('.finishDetail').textContent=detail;
@@ -83,7 +83,7 @@ export function receipt(host,mode,title,{first,total,final,note='',extra='',shar
       ctx.fillText(line,540,404+i*125,860);
     });
     const a=document.createElement('a');
-    a.download='识谱练习回执.png';a.href=canvas.toDataURL();a.click();
+    a.download='识谱练习成绩.png';a.href=canvas.toDataURL();a.click();
   };
   host.prepend(box);
 }

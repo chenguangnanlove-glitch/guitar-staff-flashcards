@@ -212,10 +212,8 @@ body.paper,.paper main{background:#fcf9f1;color:#262923}
 .paper .progress span{height:4px;background:#e7e2d6}
 .paper .progress .done{background:var(--primary-strong);opacity:.7}
 .paper .progress .now{background:#d99b2c}
-.paper #staff{position:relative;min-height:0;display:grid;place-items:center;background:transparent;border:none;box-shadow:none;padding:0;margin:0 -3.5%;border-radius:0;height:clamp(195px,40svh,390px)}
-.paper #staff:before{content:"";position:absolute;left:54%;transform:translateX(-50%);width:24%;height:80%;max-height:310px;border-radius:32px;background:linear-gradient(#fff0c8,#ffe4a4,#ffefc9)}
-.paper #staff:after{content:"";position:absolute;left:54%;top:15%;width:8px;height:8px;transform:translateX(-50%) rotate(45deg);border:solid #a66810;border-width:0 3px 3px 0}
-.paper #staff svg{position:relative;max-height:100%;animation:none}
+.paper #staff{display:grid;place-items:center;min-width:0;min-height:0;width:100%;background:#fff;border:1px solid var(--rule);box-shadow:var(--shadow131);padding:8px;margin:0;border-radius:22px}
+.paper #staff svg{display:block;width:100%;max-height:clamp(168px,34svh,300px);animation:none}
 .paper #feedback{background:transparent;min-height:clamp(100px,15svh,146px);padding:0;border:0;box-shadow:none;color:#292923}
 .paper #feedback:has(.wrong){color:#973e35}
 .paper #feedback:has(.right){color:#285b41}
@@ -330,7 +328,7 @@ body.duets #staff svg{overflow:visible}
 <div id="notice"></div><p class="minor" id="tip">离开或切到后台会自动关麦</p>
 </div>
 <details id="history"><summary class="line">弹奏历史与复习　⌄</summary><div class="panel"><button class="btn light" id="review"></button><div id="log"></div></div></details>
-<details id="debug"><summary class="line"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M3 7h18M3 17h18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="9" cy="7" r="4"/><circle cx="16" cy="17" r="4"/></svg>教师工具 · 麦克风与灵敏度<svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M5 9l7 7 7-7" stroke="currentColor" fill="none" stroke-width="2.3" stroke-linecap="round"/></svg></summary>
+<details id="debug"><summary class="line"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M3 7h18M3 17h18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="9" cy="7" r="4"/><circle cx="16" cy="17" r="4"/></svg>麦克风与灵敏度<svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M5 9l7 7 7-7" stroke="currentColor" fill="none" stroke-width="2.3" stroke-linecap="round"/></svg></summary>
 <div class="panel">
 <a id="guideLink" class="btn light" hidden href="./pair/?guide=1">7 次引导实测与诊断</a>
 <div id="optional"><button class="btn light" style="width:100%" id="probe">测试麦克风</button>
@@ -346,13 +344,13 @@ body.duets #staff svg{overflow:visible}
 <small id="offline">首次使用请保持联网</small>
 </div></details>
 <div id="results" hidden>
-<details id="records" class="finishReport"><summary>详细统计 / 教师报告</summary>
+<details id="records" class="finishReport"><summary>详细统计</summary>
 <div class="finishBody">
 <section id="recap"></section>
 <footer hidden id="retryRow"><button id="repeat" class="btn light">复习错音</button></footer>
-<div class="panel"><b id="ungraded"></b><p id="counts"></p><p id="summary"></p><textarea readonly aria-label="完整练习报告" id="report"></textarea></div>
-<p class="minor push">详细报告仅在本页保留，可复制给老师</p>
-<footer><button class="btn" id="copy"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><rect x="8" y="7" width="13" height="15" rx="3"/><path d="M3 17V5Q3 2 6 2H16V5H6V17Z"/></svg>复制完整报告</button></footer>
+<div class="panel"><b id="ungraded"></b><p id="counts"></p><p id="summary"></p><textarea readonly aria-label="完整练习统计" id="report"></textarea></div>
+<p class="minor push">完整数据仅在本页保留，请按需复制。</p>
+<footer><button class="btn" id="copy"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><rect x="8" y="7" width="13" height="15" rx="3"/><path d="M3 17V5Q3 2 6 2H16V5H6V17Z"/></svg>复制完整统计</button></footer>
 <div id="copied" class="minor" role="status"></div>
 </div></details>
 <div class="finishActions"><button id="again">继续练习</button><a href="../#/play">返回首页</a></div>
