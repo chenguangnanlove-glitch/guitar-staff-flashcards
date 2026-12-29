@@ -271,9 +271,11 @@ body:not(.paper).custom #copy{color:var(--on-primary)}
 body:not(.paper) #results .gold{color:#306a50;background:#e5efe5}
 body:not(.paper) #results a.btn{color:var(--ink);background:var(--sheet);box-shadow:inset 0 0 0 1px #cabda6}
 #pairMenu .ranges{margin:18px 0}
+#courses a{flex:1;display:grid;place-content:center;min-height:52px;color:inherit;text-align:center;font-weight:bold;text-decoration:none;font-size:15px}
+#courses small{font-weight:400}
 #pairMenu h2{margin-bottom:6px}
 #pairMenu a,#guideLink,#intro a.btn{text-decoration:none}
-body.duets #intro>:not(#pairMenu):not(.push),body.duets #optional,body.duets #history{display:none}
+body.duets #intro>:not(#pairMenu):not(.push),body.duets #optional{display:none}
 body.duets #intro{justify-content:center;flex:1}
 body.duets #intro .push{margin-top:12px}
 body.duets #pairMenu[hidden]{display:none}
@@ -285,14 +287,15 @@ body.duets #staff svg{overflow:visible}
 <div id="intro">
 <section id="pairMenu" hidden>
   <h2>双音练习</h2>
+  <p id="pairCount"></p>
   <p>第一把位 · 同时弹响高低两个音</p>
   <div class="ranges"><button data-key="c">C 大调</button><button data-key="a">A 和声小调</button></div>
-  <p>一次弹一组，止弦后等新谱面再弹。仅显示本次结果，不写入学习进度。</p>
+  <p>一次弹一组，止弦后等新谱面再弹。</p>
 </section>
 <section class="hero" id="coverage"><b>第一把位 · 0–3 品</b><h2 id="played"></h2><progress id="mastery" max="24"></progress></section>
+<div class="ranges" id="courses"><a href="?duet=c">双音 · C 大调</a><a href="?duet=a">双音 · A 和声小调</a></div>
 <div id="routes" aria-label="等级路线"></div>
 <small class="minor">进度按本级最近一次独立首答正确的音位统计</small>
-<div class="minor"><a class="btn light" href="?duet=c">双音 · C 大调 / A 和声小调　›</a></div>
 <details id="scope"><summary class="line">自由练习 <small id="choice"></small>⌄</summary>
 <div class="panel"><div class="ranges"><button data-mode="natural">自然音</button><button data-mode="sharp">升号</button><button data-mode="flat">降号</button><button data-mode="all">混合</button></div>
 

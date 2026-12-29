@@ -1,4 +1,4 @@
-import {DUET_KEYS,duetPool,duetPositions} from '../../js/classical.js';
+import {DUET_KEYS,playingPairs,duetPositions} from '../../js/classical.js';
 import {PairListener,judge,midi} from './detect.js';
 import {targetName,name} from '../session.js';
 
@@ -6,13 +6,8 @@ export {PairListener,duetPositions};
 export const keyFor=id=>DUET_KEYS[id==='a'?1:0];
 export const label=pair=>targetName(pair.low)+' + '+targetName(pair.high);
 
-// Remove exact octave and near-integer partial collisions from practice only.
-// The independent estimator cannot verify these. Keep them in the lab.
 export function exercise(key,random=Math.random){
-  const pool=duetPool(key).filter(({low,high})=>{
-    const ratio=2**((high.actualMidi-low.actualMidi)/12);
-    return Math.abs(ratio-Math.round(ratio))>ratio*.012;
-  });
+  const pool=playingPairs(key);
   const picked=[];
   for(const pc of [key.scale[0],key.scale[4],null,key.scale[0],null,key.scale[4],null,key.scale[0],key.scale[4],key.scale[0]]){
     let choices=pool.filter(p=>pc===null?![key.scale[0],key.scale[4]].includes(p.low.pitch.pitchClass):p.low.pitch.pitchClass===pc);

@@ -1,3 +1,4 @@
+import {DUET_KEYS,playingPairs} from '../js/classical.js';
 import {renderFingerboard} from '../js/fingerboard.js';
 import {renderStaff,ensureStaffFonts} from '../js/staff.js';
 import {Listener,defaults} from '../pitch/listener.js';
@@ -32,7 +33,27 @@ let questions,rangeName,fontsReady=false;
 const allStrings=[1,2,3,4,5,6];
 const groups={upper:[1,2,3],lower:[4,5,6],mixed:allStrings};
 const selection={strings:allStrings,frets:[0,1,2,3],mode:'natural'};
-const progress=loadPlaying();
+function courseProgress(store){
+  if(!duo)return store;
+  store.duets??={};
+  return store.duets[key.id]??={version:1,played:[],review:[],levels:{},history:[]};
+}
+const stored=loadPlaying();
+const progress=courseProgress(stored);
+DUET_KEYS.forEach((k,i)=>{
+  const mastered=stored.duets?.[k.id]?.levels[k.id]||[];
+  const pairs=playingPairs(k);
+  const count=pairs.filter(p=>mastered.includes(p.id)).length;
+  const caption='独立首答 '+count+' / '+pairs.length+' 组';
+  const small=document.createElement('small');
+  small.textContent=caption;
+  byId('courses').children[i].append(small);
+  if(key===k)byId('pairCount').textContent=caption;
+});
+if(duo){
+  byId('review').hidden=true;
+  byId('history').querySelector('summary').textContent=key.title+' · 弹奏历史　⌄';
+}
 const modeLabel={natural:'自然音',all:'混合',sharp:'升号',flat:'降号'};
 let route=routes[3];
 function buildRoutes(){
@@ -119,14 +140,16 @@ let index=0, timer=null, lastTick=null, armed=false;
 const mistakes=new Set();
 let prior={total:0}, checkpoint=0, finished=false, correct=0;
 const current=()=>questions[index];
-const summaryOf=qs=>report(qs,device(navigator.userAgent,navigator.maxTouchPoints),rates,rangeName);
+const summaryOf=qs=>report(qs,device(navigator.userAgent,navigator.maxTouchPoints),rates,rangeName,undefined,duo?.label);
 function saveCompleted(){
-  if(duo){checkpoint=index;return true;}
   if(!questions || finished)return true;
   const completed=index+Number(timer!==null);
   while(checkpoint<completed){
     const batch=questions.slice(checkpoint,Math.min(completed,checkpoint+10));
-    if(!savePlaying(finishSet(loadPlaying(),batch,summaryOf(batch).counts,rangeName,route?.id))){
+    const store=loadPlaying();
+    const entries=duo?batch.map(q=>({...q,note:{key:q.note.id}})):batch;
+    finishSet(courseProgress(store),entries,summaryOf(batch).counts,rangeName,key?.id||route?.id);
+    if(!savePlaying(store)){
       byId('notice').textContent='本机保存失败，请检查存储空间';
       return false;
     }
@@ -480,7 +503,7 @@ else if(params.get('level')==='free' && Object.hasOwn(modeLabel,params.get('mode
   choose({mode:params.get('mode'),strings:[...params.get('strings')].map(Number),frets:[...params.get('frets')].map(Number)});
   byId('scope').open=true;
 }else updateSelection();
-if(location.hash==='#review'){
+if(!duo && location.hash==='#review'){
   history.replaceState(null,'',location.pathname);
   if(progress.review.length)byId('review').click();
 }

@@ -823,6 +823,15 @@ function duetDeck(key, history={}, random=Math.random) {
   return [first,...duetShuffle(chosen.flat(),random),end];
 }
 
+// Remove exact octave and near-integer partial collisions from practice only.
+// The independent estimator cannot verify these. Keep them in the lab.
+function playingPairs(key){
+  return duetPool(key).filter(({low,high})=>{
+    const ratio=2**((high.actualMidi-low.actualMidi)/12);
+    return Math.abs(ratio-Math.round(ratio))>ratio*.012;
+  });
+}
+
 // ---------- js/classical-session.js ----------
 class DuetSession {
   constructor(cards, review=false) {
@@ -1299,14 +1308,21 @@ function resetProgress() {
 }
 
 const PLAYING_STORE='gsf:playing:v1';
-function normalizePlaying(raw){
+function normalizePlaying(raw,course=null){
   const value={version:1,played:[],review:[],history:[],levels:{}};
+  if(!course)value.duets={};
   if(!raw || raw.version!==1)return value;
+  const allowed=course?new Set(duetPool(course).map(p=>p.id)):null;
+  if(!course && raw.duets){
+    for(const k of DUET_KEYS){
+      if(raw.duets[k.id])value.duets[k.id]=normalizePlaying(raw.duets[k.id],k);
+    }
+  }
   for(const key of ['played','review']){
-    if(Array.isArray(raw[key]))value[key]=[...new Set(raw[key].filter(k=>typeof k==='string' && /^s[1-6]f[0-3]$/.test(k)))];
+    if(Array.isArray(raw[key]))value[key]=[...new Set(raw[key].filter(k=>allowed?allowed.has(k):typeof k==='string' && /^s[1-6]f[0-3]$/.test(k)))];
   }
   for(const [id,keys] of Object.entries(raw.levels||{})){
-    if(/^0[1-7]$/.test(id)&&Array.isArray(keys))
+    if((course?id===course.id:/^0[1-7]$/.test(id))&&Array.isArray(keys))
       value.levels[id]=value.played.filter(key=>keys.includes(key));
   }
   if(Array.isArray(raw.history))value.history=raw.history.filter(h=>h && Number.isFinite(h.at) &&
@@ -1382,12 +1398,21 @@ function parseSnapshot(raw) {
 function parsePlaying(raw){
   if(raw?.version!==1 || ![raw.played,raw.review,raw.history].every(Array.isArray))throw new Error('弹奏进度格式不正确');
   const clean=normalizePlaying(raw);
+  if(raw.duets===undefined)delete clean.duets;
+  else for(const [id,d] of Object.entries(raw.duets||{})){
+    if(!clean.duets[id] || ['played','review','history'].some(k=>clean.duets[id][k]?.length!==d?.[k]?.length))
+      throw new Error('双音弹奏记录不完整');
+  }
   if(['played','review','history'].some(k=>clean[k].length!==raw[k].length))throw new Error('弹奏记录不完整');
   return clean;
 }
 function applySnapshot(snapshot) {
   const writes = [[STORAGE_KEYS.progress,snapshot.progress]];
-  if (snapshot.playing) writes.push([PLAYING_STORE,snapshot.playing]);
+  if(snapshot.playing){
+    const playing={...snapshot.playing};
+    if(!playing.duets && loadPlaying().duets)playing.duets=loadPlaying().duets;
+    writes.push([PLAYING_STORE,playing]);
+  }
   if (snapshot.settings) writes.push([STORAGE_KEYS.settings,snapshot.settings]);
   if (snapshot.classical) writes.push([CLASSICAL_STORE,snapshot.classical]);
   else {

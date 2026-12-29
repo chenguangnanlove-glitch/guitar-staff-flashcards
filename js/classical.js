@@ -74,3 +74,12 @@ export function duetDeck(key, history={}, random=Math.random) {
   const first=tonic.pop();
   return [first,...duetShuffle(chosen.flat(),random),end];
 }
+
+// Remove exact octave and near-integer partial collisions from practice only.
+// The independent estimator cannot verify these. Keep them in the lab.
+export function playingPairs(key){
+  return duetPool(key).filter(({low,high})=>{
+    const ratio=2**((high.actualMidi-low.actualMidi)/12);
+    return Math.abs(ratio-Math.round(ratio))>ratio*.012;
+  });
+}
