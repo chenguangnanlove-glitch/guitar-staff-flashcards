@@ -238,6 +238,38 @@ body.paper,.paper main{background:#fcf9f1;color:#262923}
 .paper #debug{margin:clamp(40px,6svh,80px) 0 24px}
 .paper #debug:not([open]){background:transparent;border:0;box-shadow:none}
 .paper #debug summary{font-size:14px;color:#716a5d}
+/* Route chooser and results only. Active practice owns its own palette. */
+body:not(.paper){
+  --ivory:#f7f3e9; --sheet:#fffcf6; --ink:#26313c; --rule:#e4d9c5;
+  background:var(--ivory);color:var(--ink)
+}
+body:not(.paper) main,
+body:not(.paper) #intro:not([hidden])~#controls #actions{background:var(--ivory)}
+body:not(.paper):not(.custom) main{
+  --primary:#a46912; --primary-strong:#784b0a; --primary-container:#ffedc3;
+  --on-primary-container:#4c3617; --primary-outline:#b77b22
+}
+body:not(.paper) :is(details,.line,#report,#recap,.ranges,.ranges button:not([aria-pressed=true]),#routes button:not([aria-pressed=true])){
+  background:var(--sheet);border-color:var(--rule);color:var(--ink)
+}
+body:not(.paper) .hero{background:var(--sheet);border:1px solid var(--rule);color:var(--ink)}
+body:not(.paper) :is(.minor,.hero p,.panel p,.mid:not(.gold),#log p){color:#665f54}
+body:not(.paper) :is(.stats div,#log p){border-color:var(--rule)}
+body:not(.paper) :is(header a,#back){color:var(--ink)}
+body:not(.paper) :is(.grey,#meter){background:#ece6da;color:#615b51}
+body:not(.paper) #coverage b{color:var(--primary-strong)}
+body:not(.paper) #mastery{appearance:none;border:0;border-radius:10px;overflow:hidden;background:#ede5d6}
+#mastery::-webkit-progress-bar{background:#ede5d6}
+#mastery::-webkit-progress-value{background:#d9a549;border-radius:10px}
+#mastery::-moz-progress-bar{background:#d9a549;border-radius:10px}
+body:not(.paper) :is(.ranges [aria-pressed=true],.light){box-shadow:inset 0 0 0 1px var(--primary-outline)}
+body:not(.paper) #routes [aria-pressed=true]{box-shadow:inset 3px 0 var(--primary-outline)}
+body:not(.paper):not(.custom) :is(#toggle,#copy){
+  background:#f5cd77;color:var(--ink);border:1px solid #c68e31
+}
+body:not(.paper).custom #copy{color:var(--on-primary)}
+body:not(.paper) #results .gold{color:#306a50;background:#e5efe5}
+body:not(.paper) #results a.btn{color:var(--ink);background:var(--sheet);box-shadow:inset 0 0 0 1px #cabda6}
 </style></head>
 <body><main>
 <header><a id="back" href="../" aria-label="返回首页"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M15 5L8 12L15 19" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round" fill="none"/></svg></a><strong>看谱弹奏</strong>
