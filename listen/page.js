@@ -515,29 +515,53 @@ function pairFrame(listener,data,now){
   const db=x=>Math.round(20*Math.log10(Math.max(x,1e-6)));
   level(Math.max(0,Math.min(100,db(listener.level)+90)));
   diagnostics.textContent=listener.rate+' Hz · 音量 '+db(listener.level)+' dBFS · 底噪 '+db(listener.floor)+' dBFS';
+  // A raw volume rise is UI evidence only. Never feed it to the judge.
+  let energy=0;
+  const n=Math.round(listener.rate*.025);
+  for(let i=data.length-n;i<data.length;i++)energy+=data[i]*data[i];
+  const raw=Math.sqrt(energy/n);
+  const baseline=listener.envelope??raw;
+  listener.envelope=.72*baseline+.28*raw;
   if(listener.cal.length<24)return show('正在测量环境声','请先安静 1 秒');
   const q=current();
   if(lastTick!==null)q.ms+=now-lastTick;
   lastTick=now;
-  if(listener.level>1e-6)listener.lastSignal=now;
+  if(listener.promptQuestion!==q || now-listener.lastUi>160){
+    listener.promptQuestion=q;
+    listener.pendingUntil=0;
+  }
+  listener.lastUi=now;
+  if(raw>1e-6)listener.lastSignal=now;
   listener.lastSignal??=now;
   if(now-listener.lastSignal>1800){
     if(verdict.textContent)feedback();
-    return show('暂无麦克风输入','请检查麦克风，或暂停后重新开启');
+    return show('未收到声音，检查麦克风','可暂停后重新开启');
   }
-  if(listener.start!==null){
+  if(!started && !result && !listener.pendingUntil &&
+      raw>Math.max(2e-6,baseline*1.45) && now-(listener.lastResponse??-Infinity)>350){
+    listener.pendingUntil=now+650;
+  }
+  if(listener.start!==null || (!result && !started && now<listener.pendingUntil)){
     if(verdict.textContent)feedback();
-    return show('正在听…','');
+    return show('听到声音，识别中','');
+  }
+  if(!result && listener.pendingUntil && !started){
+    listener.pendingUntil=0;
+    listener.lastResponse=now;
+    feedback('没听清，请止弦再弹','missed');
+    return show('未判分','');
   }
   const last=q.events.at(-1);
   if(!result && started)result={hz:[],reason:'未稳定'};
   if(!result && !last?.timeout && q.ms-(last?.ms||0)>6000)
     result={hz:[],timeout:true,reason:'暂无稳定输入'};
   if(!result)return show(listener.state,listener.ready?'同时弹中间高亮的两个音':'止弦后再弹');
+  listener.pendingUntil=0;
+  listener.lastResponse=now;
   const attempt=duo.assess(q,result,options.rise);
   snapshot.textContent=attempt.description;
   if(attempt.right)return succeed(attempt.message);
-  feedback(attempt.message,attempt.valid?'wrong':'missed');
+  feedback(attempt.valid||result.hz.length===1?attempt.message:'没听清，请止弦再弹',attempt.valid?'wrong':'missed');
   show('请先止弦',attempt.valid?'再弹一次，或查看提示':'没听清不扣分');
 }
 

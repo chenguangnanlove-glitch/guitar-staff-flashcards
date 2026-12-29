@@ -19,13 +19,13 @@ try{
        for(let i=0;i<v.length;i++)v[i]=((seed=seed*16807%2147483647)/2147483647-.5)*(i%6000<2100?.005:.002);
        const src=a.createBufferSource();src.buffer=buf;src.loop=true;src.connect(out);src.start();
      };
-     window.pluck=(bass,treble)=>{
+     window.pluck=(bass,treble,gain=.04)=>{
        for(const f of treble?[bass,treble]:[bass]){
          for(const h of [1,2,3,4]){
            const osc=a.createOscillator(),g=a.createGain();
            osc.frequency.value=f*h;
-           g.gain.value=.04/h;
-           g.gain.exponentialRampToValueAtTime(.001,a.currentTime+.6);
+           g.gain.value=gain/h;
+           g.gain.exponentialRampToValueAtTime(gain/40,a.currentTime+.6);
            osc.connect(g).connect(out);osc.start();osc.stop(a.currentTime+.61);
          }
        }
@@ -39,7 +39,13 @@ try{
  await p.click('#toggle');
  const log=async()=>console.log(await p.evaluate(()=>['counter','state','verdict','diagnostics'].map(id=>document.getElementById(id).textContent).join(' ')));
  await p.waitForTimeout(3200);await log();
- assert.match(await p.innerText('#state'),/暂无麦克风输入/);
+ assert.match(await p.innerText('#state'),/未收到声音/);
+ // Below the -89 dBFS floor plus 7 dB attack threshold.
+ await p.evaluate(()=>pluck(130.81,329.63,.000025));
+ await p.getByText('听到声音，识别中',{exact:true}).waitFor({state:'visible',timeout:1200});
+ await p.getByText('没听清，请止弦再弹',{exact:true}).waitFor({state:'visible',timeout:1400});
+ await log();
+ assert.equal(await p.innerText('#counter'),'第 1 题');
  await p.evaluate(()=>room());
  await p.waitForTimeout(2000);
  let expected=1;
