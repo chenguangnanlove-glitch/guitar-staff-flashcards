@@ -124,6 +124,8 @@ export function renderStaff(container, pitch, options = {}) {
   if (compact) svg.classList.add('staff-svg--compact');
 
   const stave = new vf.Stave(compact ? 4 : 8, staveY, width - (compact ? 8 : 16));
+  stave.setBegBarType(vf.Barline.type.NONE);
+  stave.setEndBarType(vf.Barline.type.NONE);
   stave.addClef('treble');
   if (options.duetKey) stave.addKeySignature(options.duetKey.signature);
   stave.setContext(ctx).draw();
@@ -135,7 +137,7 @@ export function renderStaff(container, pitch, options = {}) {
 
   const note = new vf.StaveNote({
     keys: options.high ? [pitch.vexKey, options.high.vexKey] : [pitch.vexKey],
-    duration: 'w',
+    duration: 'q', autoStem:true,
     clef: 'treble',
   });
   if (options.duetKey) {
@@ -154,6 +156,12 @@ export function renderStaff(container, pitch, options = {}) {
 
   vf.Formatter.FormatAndDraw(ctx, stave, [note]);
 
+  if (!compact) {
+    const highlight=document.createElementNS(svg.namespaceURI,'rect');
+    const x=note.getAbsoluteX()+6;
+    for(const [attr,v] of Object.entries({x:x-19,y:staveY+10,width:38,height:108,rx:10,fill:'#fff1af'}))highlight.setAttribute(attr,v);
+    svg.prepend(highlight);
+  }
   if (showStringBadge && stringNumber) {
     const noteX = note.getAbsoluteX();
     const noteY = note.getYs()[0];

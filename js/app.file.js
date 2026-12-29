@@ -942,7 +942,7 @@ const DEFAULT_SETTINGS = Object.freeze({
   referenceLabel: 'name',
   boardOrientation: 'horizontal',
   dailyGoal: 10,
-  answerMode: 'solfege', // name | solfege | fretboard（v2 起默认唱名）
+  answerMode: 'solfege', // name | solfege | fretboard
   display: 'both', // name | solfege | both
   accidentalStyle: 'sharp', // sharp | flat
   stringHint: 'auto', // auto | always | never
@@ -1042,7 +1042,7 @@ function normalizeSettings(raw) {
 }
 
 function loadSettings() {
-  return normalizeSettings(readJSON(STORAGE_KEYS.settings, null));
+  return normalizeSettings(readJSON(STORAGE_KEYS.settings, null) ?? {answerMode:'fretboard'});
 }
 
 function saveSettings(settings) {
@@ -1113,6 +1113,9 @@ function normalizeProgress(raw) {
   const source = raw && typeof raw === 'object' ? raw : {};
   const now = Date.now();
   const progress = createProgress();
+  const series=source.series;
+  if(Number.isSafeInteger(series?.day) && Number.isSafeInteger(series.days) && Number.isSafeInteger(series.run))
+    progress.series={day:series.day,days:Math.max(0,series.days),run:Math.max(0,series.run)};
   if (source.daily?.day === todayPractice(progress).day && Number.isSafeInteger(source.daily.count)) {
     progress.daily.count = Math.max(0, source.daily.count);
   }
@@ -1297,6 +1300,7 @@ function saveDuetCompletion(classical, progress) {
   const latest = readJSON(STORAGE_KEYS.progress,null) || progress;
   todayPractice(latest).count++;
   progress.daily = latest.daily;
+  latest.series=progress.series;
   return writeJSON(CLASSICAL_STORE,classical) && writeJSON(STORAGE_KEYS.progress,latest);
 }
 
@@ -1311,6 +1315,7 @@ const PLAYING_STORE='gsf:playing:v1';
 function normalizePlaying(raw,course=null){
   const value={version:1,played:[],review:[],history:[],levels:{}};
   if(!course)value.duets={};
+  if(course && raw?.passed===true)value.passed=true;
   if(!raw || raw.version!==1)return value;
   const allowed=course?new Set(duetPool(course).map(p=>p.id)):null;
   if(!course && raw.duets){
@@ -1928,6 +1933,8 @@ function renderStaff(container, pitch, options = {}) {
   if (compact) svg.classList.add('staff-svg--compact');
 
   const stave = new vf.Stave(compact ? 4 : 8, staveY, width - (compact ? 8 : 16));
+  stave.setBegBarType(vf.Barline.type.NONE);
+  stave.setEndBarType(vf.Barline.type.NONE);
   stave.addClef('treble');
   if (options.duetKey) stave.addKeySignature(options.duetKey.signature);
   stave.setContext(ctx).draw();
@@ -1939,7 +1946,7 @@ function renderStaff(container, pitch, options = {}) {
 
   const note = new vf.StaveNote({
     keys: options.high ? [pitch.vexKey, options.high.vexKey] : [pitch.vexKey],
-    duration: 'w',
+    duration: 'q', autoStem:true,
     clef: 'treble',
   });
   if (options.duetKey) {
@@ -1958,6 +1965,12 @@ function renderStaff(container, pitch, options = {}) {
 
   vf.Formatter.FormatAndDraw(ctx, stave, [note]);
 
+  if (!compact) {
+    const highlight=document.createElementNS(svg.namespaceURI,'rect');
+    const x=note.getAbsoluteX()+6;
+    for(const [attr,v] of Object.entries({x:x-19,y:staveY+10,width:38,height:108,rx:10,fill:'#fff1af'}))highlight.setAttribute(attr,v);
+    svg.prepend(highlight);
+  }
   if (showStringBadge && stringNumber) {
     const noteX = note.getAbsoluteX();
     const noteY = note.getYs()[0];
@@ -2255,7 +2268,7 @@ function renderFingerboard(container, options = {}) {
           const bass = stringNumber >= 4;
           const big = mark.emphasis;
           svg.appendChild(svgEl('circle',{cx:x,cy:y,r:big?15:12,
-            fill:bass?(big?'#ffcc69':'#e6e0d0'):'var(--treble)'}));
+            fill:bass?(big?'#ffcc69':'#cdebd9'):'var(--treble)'}));
           svg.appendChild(textEl(mark.label || mark.pitch.name.replace('#','♯'),{
             x,y:y+4,'text-anchor':'middle','font-weight':700,'font-size':mark.label?.length>=3?9:12,
             fill:bass?'#15392a':'white',class:'duet-note',
@@ -2699,6 +2712,80 @@ async function promptInstall(deferredPrompt) {
   }
 }
 
+// ---------- js/paper.js ----------
+const courseStrings={upper:[1,2,3],lower:[4,5,6],mixed:[1,2,3,4,5,6]};
+const routes=[
+  ['六根空弦','六弦 · 0 品',{frets:[0]}],
+  ['上三弦自然音','1–3 弦 · 0–3 品',{strings:courseStrings.upper}],
+  ['下三弦自然音','4–6 弦 · 0–3 品',{strings:courseStrings.lower}],
+  ['全六弦自然音','六弦 · 0–3 品',{}],
+  ['升号专项','六弦 · 1–3 品',{mode:'sharp'}],
+  ['降号专项','六弦 · 1–3 品',{mode:'flat'}],
+  ['前三品混合','六弦 · 0–3 品',{mode:'all'}]
+].map(([title,scope,values],i)=>({
+  id:String(i+1).padStart(2,'0'),title,scope,
+  config:{strings:courseStrings.mixed,frets:[0,1,2,3],mode:'natural',...values}
+}));
+
+// Calendar days in local time, independent of the length of a DST day.
+function streak(progress,correct,date=new Date()){
+  const day=Date.UTC(date.getFullYear(),date.getMonth(),date.getDate())/86400000;
+  const s=progress.series;
+  const days=!s || day-s.day>1?0:s.days;
+  if(correct===undefined)return {days,run:s?.run||0};
+  progress.series={day,days:days+Number(s?.day!==day),run:correct?(s?.run||0)+1:0};
+}
+
+function duetRule(key,progress,classical,playing,settings){
+  if(!key)return '未知调式';
+  const c='c-major',old=playing.duets?.[key.id];
+  if(settings.unlockAll || classical.keys[key.id]?.groups ||
+    Object.keys(classical.pairs).some(id=>id.startsWith(key.id+':')) ||
+    old?.history.length || old?.played.length)return '';
+  const passed=classical.keys[c]?.passed || playing.duets?.[c]?.passed ||
+    playing.duets?.[c]?.history.some(h=>h.first>=8 && h.first+h.retry+h.skip===10);
+  if(key.id!==c)return passed?'':'C 大调独立首答正确 8/10';
+  const third=routes[2],notes=playing.levels[third.id];
+  return progress.levels['p1-mixed']?.completedAt || passed ||
+    (notes && third.config.strings.every(string=>third.config.frets.every(fret=>{
+      const note=makeNote(string,fret);
+      return !note.pitch.isNatural || notes.includes(note.key);
+    })))?'':'完成第 3 关（答题通关或弹奏本级全部音位独立首答正确）';
+}
+
+function receipt(host,mode,title,first,total,final){
+  const box=document.createElement('section');
+  box.className='slip';
+  const percent=n=>n+'/'+total+' · '+Math.round(n/total*100)+'%';
+  const lines=['古典吉他识谱 · 练习回执',new Date().toLocaleDateString('zh-CN'),mode+' · '+title,'首次答对 '+percent(first)];
+  if(final!==undefined)lines.push('最终答对 '+percent(final));
+  box.innerHTML='<strong></strong><p></p><button>复制文字</button> <button>保存回执图片</button><small>仅在本机生成，请自行发送给老师</small>';
+  box.querySelector('strong').textContent=lines[0];
+  box.querySelector('p').textContent=lines.slice(1).join('\n');
+  const [copy,save]=box.querySelectorAll('button');
+  copy.onclick=async()=>{
+    try{await navigator.clipboard.writeText(lines.join('\n'));copy.textContent='已复制';}
+    catch{window.prompt('请手动复制',lines.join('\n'));}
+  };
+  save.onclick=()=>{
+    const canvas=document.createElement('canvas');
+    canvas.width=1080;canvas.height=1200;
+    const ctx=canvas.getContext('2d');
+    ctx.fillStyle='#faf7ee';ctx.fillRect(0,0,1080,1200);
+    ctx.fillStyle='white';ctx.fillRect(64,64,952,1072);
+    ctx.textAlign='center';ctx.fillStyle='#263331';
+    const logo=document.querySelector('#receiptLogo');
+    if(logo?.naturalWidth)ctx.drawImage(logo,446,142,188,188);
+    lines.forEach((line,i)=>{
+      ctx.font=i===1?'38px sans-serif':'bold 56px sans-serif';
+      ctx.fillText(line,540,440+i*132,860);
+    });
+    const a=document.createElement('a');
+    a.download='识谱练习回执.png';a.href=canvas.toDataURL();a.click();
+  };
+  host.prepend(box);
+}
+
 // ---------- js/app.js ----------
 /**
  * app.js — 页面路由、四个页面、设置、答题交互与 PWA 启动。
@@ -2734,7 +2821,7 @@ const ICONS = {
   share: '<path d="M6 10L18 4V7L8 12L18 17V20L6 14Z"/><circle cx="6" cy="12" r="4"/><circle cx="18" cy="5" r="3.5"/><circle cx="18" cy="19" r="3.5"/>',
 };
 
-const APP_VERSION = '1.3.0';
+const APP_VERSION = '1.3.1';
 const SHARE_SITE_URL = 'https://guitar-staff-flashcards.pages.dev/';
 
 /* ---------- 状态 ---------- */
@@ -2782,7 +2869,7 @@ function icon(name) {
 
 function parseRoute() {
   const hash = location.hash || '#/';
-  if(hash==='#/paths')return {name:'paths'};
+  if(hash.startsWith('#/task/'))return {name:'task'};
   if (hash.startsWith('#/quiz/')) {
     try {
       return { name: 'quiz', levelId: decodeURIComponent(hash.slice('#/quiz/'.length)) };
@@ -2868,7 +2955,7 @@ function renderAppBar({ title, subtitle = '', back = false, actions = '' }) {
     <div class="app-bar__inner">
       ${back
         ? `<button class="icon-btn" data-action="back" aria-label="返回">${icon('back')}</button>`
-        : `<div class="brand-mark" aria-hidden="true">${icon('logo')}</div>`}
+        : `<div class="brand-mark" aria-hidden="true"><img width="38" height="38" src="./icons/icon-b-192.png" alt=""></div>`}
       <div class="app-bar__titles">
         <h1 class="app-bar__title">${esc(title)}</h1>
         ${subtitle ? `<p class="app-bar__subtitle">${esc(subtitle)}</p>` : ''}
@@ -2906,24 +2993,7 @@ function pendingDuets() {
 }
 
 function duetAccess(key) {
-  return duetUnlocked(key,state.progress,state.classical,state.settings);
-}
-
-function duetHome(open) {
-  return `<section class="section duet-home" id="duet-levels" ${open?"":"hidden"}>
-    <h2 class="section-title">双音调式</h2>
-    <div class="duet-panel">
-
-      ${DUET_KEYS.map((key,i)=>{
-        const unlocked=duetAccess(key);
-        const stats=state.classical.keys[key.id];
-        const hint=i?'通过 '+DUET_KEYS[i-1].title+' 后开启':'通过第 3 关后开启';
-        return `<button class="btn btn--block ${unlocked?'btn--filled':'btn--tonal'}" data-action="navigate"
-          data-route="#/duet/${key.id}" ${unlocked?'':'disabled'}>
-          ${key.title}<small>${unlocked?(stats?'最高 '+stats.best+'/10'+(stats.passed?' · 已通过':''):'查看指板'):hint}</small>
-          ${icon(unlocked?'arrowRight':'lock')}</button>`;
-      }).join('')}
-    </div><div class="rule-note">通过单音第 3 关后开启 C 大调，通过 C 大调后开启 A 和声小调。每组 10 题，首答对 8 题过关。</div></section>`;
+  return !!key && (assignment===key.id || !duetRule(key,state.progress,state.classical,loadPlaying(),state.settings));
 }
 
 function renderMistakes() {
@@ -2967,7 +3037,7 @@ function duetReference(host,key,playing) {
     <p>${key.feature===8?'导音 '+(sol?'sol♯':'G♯')+' 在③弦1品，谱上标 ♯':'0–3 品 · 无升降号'}</p>
     <div class="duet-map"></div>
     <div class="duet-legend"><p><b>p</b> 拇指弹低音，重点看 ${[key.scale[0],key.scale[4]].map(pc=>marks.find(n=>n.pitch.pitchClass===pc).label).join('、')}</p>
-      <p><b>i / m</b> 食指或中指弹高音</p></div>
+      <p><span style="color:#90d2ae">●</span> 其他低音　<span style="color:#efa925">●</span> 主音与属音</p><p><b>i / m</b> 深绿 ·  食指或中指弹高音</p></div>
     <small>${playing?'这里显示全调音位，不是本题答案。查看不扣分。':'两个音都要找到，先点哪个都可以。'}</small>
     <button class="btn btn--filled btn--block" data-action="${playing?'duet-close':'duet-start'}">${playing?'继续答题':'开始 10 题'} ${icon('arrowRight')}</button>
   </div>`;
@@ -2985,7 +3055,11 @@ function duetReference(host,key,playing) {
 }
 
 function duetMessage(session) {
-  if(session.outcome) return session.outcome.skipped?'已跳过，已记入错题本':session.outcome.clean?'两个音都对了！':'重试成功，已记入错题本';
+  if(session.outcome && !session.outcome.clean){
+    const p=session.current;
+    return (session.lastWrong?'你点了 '+session.lastWrong+' · ':'')+'目标 '+p.low.pitch.name+' 和 '+p.high.pitch.name+(session.outcome.skipped?' · 已跳过':' · 重试成功');
+  }
+  if(session.outcome)return '两个音都对了！';
   if(session.warning) return session.warning;
   if(session.selected.low) return '低音对了，还差高音';
   if(session.selected.high) return '高音对了，还差低音';
@@ -3011,7 +3085,9 @@ function duetChoose(position) {
   const result=session.choose(position);
   if(!result) return;
   session.warning=result.wrong ? (result.wrong==='low'?'低音':'高音')+'再找找' : '';
-  if(recordDuet(state.classical,session)) {
+  if(result.wrong)session.lastWrong=makeNote(position.string,position.fret).pitch.name;
+  if(assignment!==session.current.key.id && recordDuet(state.classical,session)) {
+    streak(state.progress,session.outcome.clean);
     if(!saveDuetCompletion(state.classical,state.progress)) showSnackbar('本机存储不足，请导出备份。');
     renderBottomNav(session.review?'mistakes':'home');
   }
@@ -3039,6 +3115,7 @@ function renderDuet(key) {
     return;
   }
   const view=$('#view');
+  if(state.duet && state.duet.cards[0].key!==key)state.duet=null;
   const session=state.duet;
   renderBottomNav(session?.review?'mistakes':'home');
   if(!session) {
@@ -3102,6 +3179,7 @@ function duetAction(action,target) {
   } else if(action==='duet-skip') {
     duetChoose(null);
   } else if(action==='duet-next') {
+    state.duet.lastWrong=null;
     state.duet.advance();
     render({scrollToTop:true,focusView:true});
   } else if(action==='duet-start' || action==='duet-review') {
@@ -3125,182 +3203,82 @@ function goalMarkup() {
     </div>`;
 }
 
-function renderPaths(){
-  renderAppBar({title:'吉他五线谱闪卡',actions:'<button class="icon-btn" data-action="navigate" data-route="#/settings" aria-label="设置">'+icon('settings')+'</button>'});
+let playingMode=false;
+const chosen=[0,0];
+let assignment=null;
+function courses(play){
+  const list=(play?routes:LEVELS).map((l,i)=>({
+    id:l.id,title:play?l.title:['上三弦自然音','下三弦自然音','全六弦自然音'][i]||l.title,
+    scope:l.scope||l.rangeLabel,group:play?'单音 · 第一把位':({first:'单音 · 第一把位',positions:'单音 · 把位扩展',full:'单音 · 全指板'})[l.group],
+    rule:play||isLevelUnlocked(l,state.progress,state.settings)?'':'第 '+i+' 关所有音达到 '+MASTERY_LEVEL+' 级，且本组正确率 ≥ 90%',
+    label:'第 '+(i+1)+' 关',level:l
+  }));
+  const store=loadPlaying();
+  return list.concat(DUET_KEYS.map(key=>({id:key.id,key,title:key.title,group:'双音 · 调式',label:'双音',
+    scope:'同时找出低音和高音',rule:duetRule(key,state.progress,state.classical,store,state.settings)})));
+}
+function launch(c,play,task=false){
+  if(play){
+    const param=c.key?'duet='+c.id[0]:'level='+c.id;
+    location.href='./listen/?'+param+(task?'&task=1':'');
+  }else if(c.key)navigate('#/duet/'+c.id);
+  else startLevel(c.id);
+}
+function renderHome(){
+  const play=playingMode,idx=chosen[+play],list=courses(play),c=list[idx];
+  const daily=todayPractice(state.progress),s=streak(state.progress);
+  renderAppBar({title:'古典吉他识谱',subtitle:'看五线谱，找到吉他上的音。',actions:'<button class="icon-btn" aria-label="设置" data-action="navigate" data-route="#/settings">'+icon('settings')+'</button>'});
   $('#bottom-nav').hidden=true;
-  $('#view').classList.add('view--no-nav');
-  const played=loadPlaying().played.length;
-  const passed=LEVELS.filter(l=>getLevelStatus(l,state.progress,state.settings).completed).length;
-  $('#view').innerHTML=`<div class="screen paths"><h2>今天练什么？</h2>
-    <button class="path" data-action="navigate" data-route="#/">
-      <span><strong>识谱练习</strong>认音符，找位置</span>${icon('book')}
-      <b>单音已通过 ${passed} / 11 关</b>${icon('arrowRight')}
-      <progress max="11" value="${passed}"></progress></button>
-    <a class="path" href="./listen/">
-      <span><strong>看谱弹奏</strong>看着谱，弹出声音</span>${icon('logo')}
-      <b>第一把位已练 ${played} / 24 个音</b>${icon('arrowRight')}
-      <progress max="24" value="${played}"></progress></a>
-    <p>两种练习，分别记录进度</p></div>`;
+  const groups=[...new Set(list.map(l=>l.group))];
+  const button=(l,i,row)=>`<button data-pick="${i}" aria-pressed="${idx===i}">${l.rule?'🔒 ':''}${row?l.label+'　'+l.title:l.key?l.title:idx===i?l.label:String(i+1).padStart(2,'0')}${row&&l.rule?'<small>'+l.rule+'</small>':''}</button>`;
+  $('#view').innerHTML=`<section class="desk">
+    <div class="modes"><button aria-pressed="${!play}">♬<b>识谱答题</b><small>${state.settings.answerMode==='fretboard'?'点指板':'选'+(state.settings.answerMode==='name'?'音名':'唱名')}，不用琴</small></button>
+      <button aria-pressed="${play}">♩<b>识谱弹奏</b><small>用真吉他，开麦判断</small></button></div>
+    <div class="line131"><b>${c.group}</b><button id="all">全部关卡　↑</button></div>
+    <div class="rail">${list.map((l,i)=>l.group===c.group?button(l,i,false):'').join('')}</div>
+    <article><b>${c.title}</b><small>${c.scope}</small><div id="sample"></div>${c.rule?'<small>🔒 '+c.rule+'</small>':''}</article>
+    <div class="tools"><button data-action="navigate" data-route="#/mistakes">▤<small>错题本</small></button>
+    <button id="today">◎<small>今日 ${daily.count}/${state.settings.dailyGoal}</small></button>
+    <button id="fire">🔥<small>连对 ${s.run} 题</small></button><button id="days">◷<small>坚持 ${s.days} 天</small></button></div>
+    ${state.settings.guided?'':'<button id="dismiss">选模式，选等级，点开始　　跳过 ×</button>'}
+    <button class="ink" id="go" ${c.rule?'disabled':''}>${c.rule?'🔒 尚未解锁':'开始练习　→'}</button>
+    <dialog id="sheet"><div class="line131"><b>全部关卡 · ${play?'识谱弹奏':'识谱答题'}</b><button id="closeSheet">关闭 ×</button></div>
+    ${play?'<small>7 级单音 · 共 24 个音位</small>':''}
+    ${groups.map(group=>`<details open><summary>${group}</summary>${list.map((l,i)=>l.group===group?button(l,i,true):'').join('')}</details>`).join('')}
+    ${play?'<button class="ink" id="free">自由练习　→</button>':''}</dialog>
+    <dialog id="daySheet"><b>每日练习</b>${goalMarkup()}<p>连续答对 ${s.run} 题 · 连续练习 ${s.days} 天</p><button data-action="navigate" data-route="#/settings">调整每日目标</button><form method="dialog"><button class="ink">返回首页</button></form></dialog>
+  </section>`;
+  const pair=c.key&&duetPool(c.key)[0];
+  const pitch=pair?pair.low.pitch:play?makeNote(c.level.config.strings[0],['flat','sharp'].includes(c.level.config.mode)?2:0,c.level.config.mode).pitch:getLevelPool(c.level)[0].pitch;
+  drawStaff($('#sample'),pitch,{width:272,height:149,staveY:13,high:pair?.high.pitch,duetKey:c.key});
+  document.querySelectorAll('.modes button').forEach((b,i)=>b.onclick=()=>{playingMode=!!i;renderHome();});
+  $('#all').onclick=()=>$('#sheet').showModal();
+  $('#closeSheet').onclick=()=>$('#sheet').close();
+  if(play)$('#free').onclick=()=>location.href='./listen/?level=free';
+  for(const b of document.querySelectorAll('[data-pick]'))b.onclick=()=>{chosen[+play]=Number(b.dataset.pick);renderHome();};
+  const rail=$('.rail'),active=rail.querySelector('[aria-pressed=true]');
+  rail.scrollLeft=active.offsetLeft-rail.clientWidth/2+active.offsetWidth/2;
+  for(const id of ['today','days','fire'])$('#'+id).onclick=()=>$('#daySheet').showModal();
+  if($('#dismiss'))$('#dismiss').onclick=()=>{state.settings.guided=true;saveSettings(state.settings);renderHome();};
+  $('#go').onclick=()=>launch(c,play);
 }
-
-function renderHome() {
-  const overall = getOverallMastery(state.progress, state.settings);
-  const unlockedLevels = LEVELS.filter((level) => (
-    isLevelUnlocked(level, state.progress, state.settings)
-  ));
-  const nextLevel = unlockedLevels.find((level) => (
-    !getLevelStatus(level, state.progress, state.settings).completed
-  )) || unlockedLevels[unlockedLevels.length - 1] || LEVELS[0];
-
-  renderAppBar({
-    title: '识谱练习',
-    subtitle: '读谱 · 唱名 · 找位置',
-    back: location.protocol!=='file:',
-    actions: `<button class="icon-btn" data-action="navigate" data-route="#/settings" aria-label="设置">${icon('settings')}</button>`,
-  });
-  renderBottomNav('home');
-
-  const groups = groupLevels();
-  const installButton = state.installPrompt && !isStandalone()
-    ? `<button class="btn hero__install" data-action="install">${icon('install')} 添加到主屏幕</button>`
-    : '';
-
-  const practice = getPracticeSummary(state.progress, state.settings);
-  const weak = mistakes();
-  const frets = `${Math.min(...nextLevel.frets)}–${Math.max(...nextLevel.frets)} 品`;
-  const strings = `${Math.min(...nextLevel.strings)}–${Math.max(...nextLevel.strings)} 弦`;
-  const weakPreview = weak.slice(0, 3).map((item) => item.note.pitch.name).join('、');
-  // 只有真正答错过 / 反复没记住的音才进弱项（见 levels.js isWeakEntry），刚开始练不会出现。
-  const duetCount=pendingDuets().length;
-  const focusCard = weak.length + duetCount > 0
-    ? `<button class="focus-card" data-action="${duetCount?'navigate':'start-focus'}" data-route="#/mistakes">
-        <span class="focus-card__icon" aria-hidden="true">${icon('target')}</span>
-        <span class="focus-card__main">
-          <span class="focus-card__title">错题回炉</span>
-          <span class="focus-card__desc">${[duetCount ? duetCount+' 组双音' : '',weak.length ? weak.length+' 个音待巩固 · '+esc(weakPreview)+(weak.length>3?' 等':'') : ''].filter(Boolean).join(' · ')}</span>
-        </span>
-        <span class="focus-card__chevron" aria-hidden="true">${icon('arrowRight')}</span>
-      </button>`
-    : '';
-
-  const mode=state.settings.homeMode;
-  const expanded=!state.drawersClosed;
-  const single=expanded && mode==='single';
-  const duet=expanded && mode==='duet';
-  const cleared=LEVELS.filter(l=>state.progress.levels[l.id]?.completedAt).length;
-  const passed=DUET_KEYS.filter(k=>state.classical.keys[k.id]?.passed).length;
-  const drawer=(id,title,summary,open)=>`<button data-action="drawer" data-mode="${id}"
-    aria-expanded="${open}" aria-controls="${id}-levels">
-    <span>${title} <i aria-hidden="true">${icon('arrowRight')}</i></span><small>${summary}</small></button>`;
-  const available=DUET_KEYS.filter(duetAccess);
-  const recommended=available.find(k=>!state.classical.keys[k.id]?.passed) || available.at(-1);
-  const stats=state.classical.keys[recommended?.id];
-  const summary=duet ? `
-    <p class="hero__eyebrow">双音练习 · ${recommended?'推荐调式':'尚未解锁'}</p>
-    <h2 class="hero__title">${recommended?.title || 'C 大调'}</h2>
-    <p class="hero__desc">${recommended ? (stats?'最高 '+stats.best+'/10 · ':'')+'首答对 8 题过关' : '通过单音第 3 关后开启'}</p>` : `
-    <p class="hero__eyebrow">第 ${nextLevel.order} 关 · ${esc(nextLevel.title.split(' · ')[0])}</p>
-    <h2 class="hero__title">${strings} · ${frets} 品</h2>
-    <p class="hero__desc">${nextLevel.naturalsOnly ? '自然音' : '含升降号'} · ${levelHintText(nextLevel)}</p>`;
-  const primary=duet && recommended
-    ? `<button class="btn btn--filled btn--block" data-action="navigate" data-route="#/duet/${recommended.id}">查看指板图 ${icon('arrowRight')}</button>`
-    : `<button class="btn btn--filled btn--block" data-action="start-level" data-level="${nextLevel.id}">
-        ${duet?'去练单音':practice.practiced?'继续练习':'开始练习'} ${icon('arrowRight')}</button>`;
-  const view = $('#view');
-  view.innerHTML = `
-    <div class="screen home-screen">
-      <div class="drawers">
-        ${drawer('single','单音练习',`已通过 ${cleared} / ${LEVELS.length} 关`,single)}
-        ${drawer('duet','双音练习',available.length?`已通过 ${passed} / ${DUET_KEYS.length} 调`:'通过第 3 关后开启',duet)}
-      </div>
-      <section class="hero">
-        <div class="hero-summary">
-          <div>${expanded?summary:'<h2 class="hero__title">今日练习</h2><p>选择上方练习开始</p>'}</div>
-          <div id="daily">${goalMarkup()}</div>
-        </div>
-        ${expanded?primary:''}
-      </section>
-      ${focusCard}
-
-      ${!single?installButton:''}
-      <section class="section" id="single-levels" ${single?'':'hidden'}>
-
-        <div class="section-head">
-          <h2 class="section-title">关卡</h2>
-          ${installButton}
-        </div>
-        <div class="hero__stats">
-          <span>全指板进度 ${overall.progressPercent}%</span>
-          <span class="hero__stats-sub">已练 ${overall.practiced}/${overall.total} 个音 · ${overall.mastered} 个达标</span>
-        </div>
-        ${groups.map((group) => `
-          <div class="group-label">${esc(group.title)}</div>
-          <div class="level-list">
-            ${group.levels.map(renderLevelCard).join('')}
-          </div>
-        `).join('')}
-      </section>
-
-      ${duetHome(duet)}
-      <div class="rule-note" ${single?"":"hidden"}>
-        百分比是掌握进度，分数是达标音数。<br>
-        <strong>解锁规则：</strong>所有音达到 ${MASTERY_LEVEL} 级，且最近一组答对至少 90%，解锁下一关。也可在设置 → 练习偏好中全部解锁。
-      </div>
-
-      <details class="reading-log"><summary>练习历史</summary>${state.progress.history.slice().reverse().map(h=>`<p>${new Date(h.at).toLocaleDateString()} · ${esc(LEVELS.find(l=>l.id===h.levelId)?.title||"复习")} · ${Math.round(h.accuracy*100)}%</p>`).join("")||"暂无记录"}</details>
-      ${renderAuthorLine('home-author')}
-    </div>`;
-
-  if (!state.storageOK) {
-    showSnackbar('浏览器禁用了本地存储，本次进度只能保留到关闭页面。');
-  }
+function teacherTools(){
+  const mode=$('#teachMode'),level=$('#teachLevel');
+  mode.onchange=()=>level.innerHTML=courses(mode.value==='play').map(c=>`<option value="${c.id}">${c.label} · ${c.title}</option>`).join('');
+  mode.onchange();
+  $('#teachCopy').onclick=()=>copyText(new URL('./#/task/'+mode.value+'/'+level.value,location.href).href,{doneMessage:'练习链接已复制'});
 }
-
-function renderLevelCard(level) {
-  const unlocked = isLevelUnlocked(level, state.progress, state.settings);
-  const status = getLevelStatus(level, state.progress, state.settings);
-  const complete = status.completed;
-  const classes = ['level-card', !unlocked ? 'is-locked' : '', complete ? 'is-complete' : '']
-    .filter(Boolean)
-    .join(' ');
-  const badge = complete
-    ? icon('check')
-    : !unlocked
-      ? icon('lock')
-      : String(level.order);
-  const tags = [
-    `<span class="tag tag--primary">${esc(level.rangeLabel)}</span>`,
-    `<span class="tag">${level.naturalsOnly ? '自然音' : '含升降号'}</span>`,
-    `<span class="tag">${levelHintText(level)}</span>`,
-  ];
-  if (status.lastAccuracy !== null) {
-    tags.push(`<span class="tag">上一组 ${Math.round(status.lastAccuracy * 100)}%</span>`);
-  }
-
-  return `
-    <button class="${classes}" data-action="${unlocked ? 'start-level' : 'locked-level'}" data-level="${level.id}" ${unlocked ? '' : 'aria-disabled="true"'}>
-      <span class="level-badge" aria-hidden="true">${badge}</span>
-      <span class="level-main">
-        <span class="level-topline">
-          <span class="level-title">${esc(level.title)}</span>
-          ${complete ? '<span class="tag tag--success">已完成</span>' : ''}
-        </span>
-        <span class="level-desc sr-only">${esc(level.description)}</span>
-        <span class="level-tags">${tags.join('')}</span>
-      </span>
-      <span class="level-side">
-        ${unlocked
-          ? `<span class="progress-ring" style="${progressRingStyle(status.progressPercent)}"><span class="progress-ring__text">${status.progressPercent}%</span></span>
-             <span class="level-side__label">${status.mastered}/${status.total}</span>`
-          : `<span class="level-side__label">未解锁</span>`}
-      </span>
-    </button>`;
+function enterTask(){
+  const [, ,mode,id]=location.hash.split('/');
+  const play=mode==='play',c=courses(play).find(l=>l.id===id);
+  if(!c || !['play','quiz'].includes(mode))return navigate('#/',{replace:true});
+  playingMode=play;
+  assignment=c.rule?id:null;
+  renderAppBar({title:'老师发来的练习',back:true});
+  $('#bottom-nav').hidden=true;
+  $('#view').innerHTML=`<section class="desk"><article><small>识谱${play?'弹奏':'答题'} · ${c.label}</small><h2>${c.title}</h2>${c.rule?'<p>临时练习，不改变解锁进度</p>':''}${play?'<p>请先调琴，开麦后仅在本机判断，不保存或上传录音。</p>':''}</article><button class="ink" id="accept">开始练习　→</button></section>`;
+  $('#accept').onclick=()=>launch(c,play,true);
 }
-
-/* ---------- 作者 ---------- */
-
-const AUTHOR_X_URL = 'https://x.com/nan_chen618';
-
 function renderAuthorLine(extraClass = '') {
   return `<p class="author-line ${extraClass}">作者 南 · 一个拿 AI 做实验的吉他手 ·
     <a href="${AUTHOR_X_URL}" target="_blank" rel="noopener">X @nan_chen618</a></p>`;
@@ -3521,7 +3499,12 @@ function renderSettings() {
         </div>
       </section>
       </details>
+      <details><summary>教师工具 · 布置练习</summary><section class="teacher">
+      <select id="teachMode" aria-label="模式"><option value="quiz">识谱答题</option><option value="play">识谱弹奏</option></select>
+      <select id="teachLevel" aria-label="关卡"></select><p>未解锁关卡仅供临时练习，不改变进度。</p><button class="ink" id="teachCopy">复制练习链接</button></section></details>
+      <small>古典吉他识谱 · 版本 ${APP_VERSION}</small>
     </div>`;
+  teacherTools();
   for (const item of view.querySelectorAll('details')) {
     item.ontoggle = () => {
       if (!item.open) return;
@@ -3625,7 +3608,7 @@ function ensureQuizSession(levelId) {
     navigate('#/');
     return false;
   }
-  if (!isLevelUnlocked(level, state.progress, state.settings)) {
+  if (assignment!==level.id && !isLevelUnlocked(level, state.progress, state.settings)) {
     showSnackbar('这一关还没有解锁，先完成上一关吧。');
     navigate('#/');
     return false;
@@ -3648,7 +3631,7 @@ function ensureQuizSession(levelId) {
 function startLevel(levelId) {
   const level = getLevel(levelId);
   if (!level) return;
-  if (!isLevelUnlocked(level, state.progress, state.settings)) {
+  if (assignment!==level.id && !isLevelUnlocked(level, state.progress, state.settings)) {
     showSnackbar('这一关还没有解锁，先完成上一关吧。');
     return;
   }
@@ -3909,6 +3892,8 @@ function handleAnswer(selection) {
   delete card.hint;
   if (outcome.hinted && correct) state.session.hinted += 1;
   if (outcome.viewed) state.session.viewed += 1;
+  if(assignment!==level.id){
+  streak(state.progress,outcome.correct&&!outcome.hinted);
   todayPractice(state.progress).count += 1;
   const at = Date.now();
   recordNoteAnswer(state.progress, card.note.pitchKey, outcome.correct, at, outcome);
@@ -3923,6 +3908,7 @@ function handleAnswer(selection) {
   }
 
   saveProgress(state.progress);
+  }
   state.feedback = outcome;
   renderPreserveScroll();
 }
@@ -3969,10 +3955,11 @@ function finishGroup() {
     ? isLevelUnlocked(nextLevel, state.progress, state.settings)
     : true;
   const alreadyCompleted = Boolean(state.progress.levels[level.id]?.completedAt);
-  const completedNow = !alreadyCompleted
+  const completedNow = assignment!==level.id && !alreadyCompleted
     && statusBefore.mastered >= statusBefore.total
     && summary.accuracy >= 0.9;
 
+  if(assignment!==level.id){
   recordGroupResult(state.progress, {
     levelId: level.id,
     summary,
@@ -3980,6 +3967,7 @@ function finishGroup() {
   });
   saveProgress(state.progress);
 
+  }
   const statusAfter = getLevelStatus(level, state.progress, state.settings);
   const nextUnlockedNow = nextLevel
     ? isLevelUnlocked(nextLevel, state.progress, state.settings)
@@ -4224,10 +4212,12 @@ function render({ scrollToTop = false, preserveScroll = false, focusView = false
   $('#view').classList.remove('view--no-nav');
   $('#view').classList.toggle('view--no-enter', preserveScroll);
 
-  if(route.name==='paths'){
-    renderPaths();
+  if(!['task','quiz','duet','result'].includes(route.name)) assignment=null;
+  if(route.name==='task'){
+    enterTask();
   } else if (route.name === 'duet') {
     renderDuet(route.key);
+    if(state.duet?.finished)receipt($('#view .screen'),'识谱答题','双音 · '+route.key.title,state.duet.score,state.duet.cards.length);
   } else if (route.name === 'quiz') {
     renderQuiz();
   } else if (route.name === 'mistakes') {
@@ -4236,10 +4226,17 @@ function render({ scrollToTop = false, preserveScroll = false, focusView = false
     renderSettings();
   } else if (route.name === 'result') {
     renderResult();
+    const r=state.lastResult;
+    if(r)receipt($('#view .screen')||$('#view'),'识谱答题',(r.level.order?'第 '+r.level.order+' 关 · ':'')+r.level.title,r.summary.firstCorrect,r.summary.total);
   } else {
     renderHome();
   }
 
+  if(assignment && ['result','duet','quiz'].includes(route.name)){
+    const info=document.createElement('small');
+    info.textContent='临时练习 · 不改变进度';
+    $('#view').prepend(info);
+  }
   if (scrollToTop) window.scrollTo({ top: 0, behavior: 'auto' });
   else if (preserveScroll) {
     requestAnimationFrame(() => window.scrollTo({ top: previousScroll, behavior: 'auto' }));
@@ -4375,7 +4372,7 @@ async function updateSetting(key, value) {
 }
 
 function handleBack() {
-  if(state.route.name==='home')return navigate('#/paths');
+
   const route = parseRoute();
   if (route.name === 'quiz') {
     requestLeaveQuiz('#/');
@@ -4832,7 +4829,7 @@ function showGuide() {
   }
   function page(i) {
     const [title, text, hint] = pages[i];
-    dialog.innerHTML = `<div><header>${icon('logo')}新手引导　${i+1} / 3<button id="skip">跳过</button></header>
+    dialog.innerHTML = `<div><header><img width="38" height="38" src="./icons/icon-b-192.png" alt="">新手引导　${i+1} / 3<button id="skip">跳过</button></header>
       <section aria-hidden="true">${repeat(3,k=>`<i class="${k<=i?'done':''}"></i>`)}</section></div>
       <div><h2 id="guide-title" tabindex="-1">${title}</h2><p>${text}</p></div>
       <div><article><footer role="status" aria-atomic="true"></footer></article><aside>${hint}</aside></div>
@@ -4874,8 +4871,9 @@ async function boot() {
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('beforeunload', onBeforeUnload);
 
-  if (!location.hash) history.replaceState(null, '', location.protocol==='file:'?'#/':'#/paths');
-  window.addEventListener('pageshow',e=>{if(e.persisted && state.route.name==='paths')renderPaths();});
+  if(location.hash==='#/play')playingMode=true;
+  if (!location.hash) history.replaceState(null, '', '#/');
+  window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
 
   await ensureStaffFonts();
   state.route = parseRoute();
@@ -4883,7 +4881,7 @@ async function boot() {
   $('#app').hidden = false;
   render({ scrollToTop: true });
 
-  if (!state.settings.guided) showGuide();
+
   const refreshDay = () => {
     const daily = $('#daily');
     if (daily && state.progress.daily?.day !== todayPractice(state.progress).day) {

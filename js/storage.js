@@ -40,7 +40,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   referenceLabel: 'name',
   boardOrientation: 'horizontal',
   dailyGoal: 10,
-  answerMode: 'solfege', // name | solfege | fretboard（v2 起默认唱名）
+  answerMode: 'solfege', // name | solfege | fretboard
   display: 'both', // name | solfege | both
   accidentalStyle: 'sharp', // sharp | flat
   stringHint: 'auto', // auto | always | never
@@ -140,7 +140,7 @@ export function normalizeSettings(raw) {
 }
 
 export function loadSettings() {
-  return normalizeSettings(readJSON(STORAGE_KEYS.settings, null));
+  return normalizeSettings(readJSON(STORAGE_KEYS.settings, null) ?? {answerMode:'fretboard'});
 }
 
 export function saveSettings(settings) {
@@ -211,6 +211,9 @@ export function normalizeProgress(raw) {
   const source = raw && typeof raw === 'object' ? raw : {};
   const now = Date.now();
   const progress = createProgress();
+  const series=source.series;
+  if(Number.isSafeInteger(series?.day) && Number.isSafeInteger(series.days) && Number.isSafeInteger(series.run))
+    progress.series={day:series.day,days:Math.max(0,series.days),run:Math.max(0,series.run)};
   if (source.daily?.day === todayPractice(progress).day && Number.isSafeInteger(source.daily.count)) {
     progress.daily.count = Math.max(0, source.daily.count);
   }
@@ -395,6 +398,7 @@ export function saveDuetCompletion(classical, progress) {
   const latest = readJSON(STORAGE_KEYS.progress,null) || progress;
   todayPractice(latest).count++;
   progress.daily = latest.daily;
+  latest.series=progress.series;
   return writeJSON(CLASSICAL_STORE,classical) && writeJSON(STORAGE_KEYS.progress,latest);
 }
 
@@ -409,6 +413,7 @@ const PLAYING_STORE='gsf:playing:v1';
 function normalizePlaying(raw,course=null){
   const value={version:1,played:[],review:[],history:[],levels:{}};
   if(!course)value.duets={};
+  if(course && raw?.passed===true)value.passed=true;
   if(!raw || raw.version!==1)return value;
   const allowed=course?new Set(duetPool(course).map(p=>p.id)):null;
   if(!course && raw.duets){

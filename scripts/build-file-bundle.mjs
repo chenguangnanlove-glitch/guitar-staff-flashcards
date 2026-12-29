@@ -24,6 +24,7 @@ const ORDER = [
   'audio.js',
   'theme.js',
   'pwa.js',
+  'paper.js',
   'app.js',
 ];
 

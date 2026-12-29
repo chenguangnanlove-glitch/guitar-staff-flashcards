@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; connect-src 'self'; font-src 'self' data:; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
-<link rel="icon" href="data:,">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; connect-src 'self'; font-src 'self' data:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="../icons/favicon.ico">
 <title>看谱弹奏 · 吉他五线谱闪卡</title>
 <style>
 
@@ -280,8 +280,8 @@ body.duets #intro{justify-content:center;flex:1}
 body.duets #intro .push{margin-top:12px}
 body.duets #pairMenu[hidden]{display:none}
 body.duets #staff svg{overflow:visible}
-</style></head>
-<body><main>
+</style><link rel="stylesheet" href="../css/paper.css"></head>
+<body><img hidden id="receiptLogo" src="../icons/icon-b-192.png"><main>
 <header><a id="back" href="../" aria-label="返回首页"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M15 5L8 12L15 19" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round" fill="none"/></svg></a><strong>看谱弹奏</strong>
 <div class="pill grey" id="mic"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><rect x="8" y="1" width="8" height="14" rx="4"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v4m-3 0h6" stroke="currentColor" stroke-width="2.3" fill="none" stroke-linecap="round"/></svg><span>麦克风已关</span></div></header>
 <div id="intro">

@@ -1,3 +1,5 @@
+import {duetRule,receipt,streak} from '../js/paper.js';
+import {loadProgress,loadClassical,saveProgress} from '../js/storage.js';
 import {DUET_KEYS,playingPairs} from '../js/classical.js';
 import {renderFingerboard} from '../js/fingerboard.js';
 import {renderStaff,ensureStaffFonts} from '../js/staff.js';
@@ -40,6 +42,10 @@ function courseProgress(store){
 }
 const stored=loadPlaying();
 const progress=courseProgress(stored);
+const rule=duo && duetRule(key,loadProgress(),loadClassical(),stored,settings);
+const temporary=!!rule && new URLSearchParams(location.search).get('task')==='1';
+byId('back').href='../#/play';
+if(rule && !temporary)location.replace('../#/play');
 DUET_KEYS.forEach((k,i)=>{
   const mastered=stored.duets?.[k.id]?.levels[k.id]||[];
   const pairs=playingPairs(k);
@@ -55,27 +61,13 @@ if(duo){
   byId('history').querySelector('summary').textContent=key.title+' · 弹奏历史　⌄';
 }
 const modeLabel={natural:'自然音',all:'混合',sharp:'升号',flat:'降号'};
-let route=routes[3];
-function buildRoutes(){
-  for(const r of routes){
-    const notes=pool(r.config);
-    const count=notes.filter(n=>progress.levels[r.id]?.includes(n.key)).length;
-    const b=document.createElement('button');
-    b.dataset.route=r.id;
-    b.innerHTML='<span>'+r.id+'</span><b>'+r.title+'<small>'+r.scope+'</small></b><div aria-hidden="true"></div><em>'+count+'/'+notes.length+'</em>';
-    b.onclick=()=>{
-      byId('scope').open=false;
-      choose(r.config,r);
-    };
-    byId('routes').append(b);
-    renderStaff(b.querySelector('div'),notes[0].pitch,{width:123,height:136,staveY:17,noteStartX:78});
-  }
-}
+let route=routes[0];
+if(!duo)Object.assign(selection,route.config);
 function updateSelection(){
   if(duo){
     rangeName='双音 · '+key.title;
     toggle.disabled=!fontsReady;
-    buttonLabel.textContent='开始 · '+key.title;
+    buttonLabel.textContent='开麦练习 · '+key.title;
     return;
   }
   if(active&&!questions)stop();
@@ -95,7 +87,7 @@ function updateSelection(){
   for(const b of document.querySelectorAll('[data-set]'))b.setAttribute('aria-pressed',selection[b.dataset.set].includes(+b.value));
   byId('empty').hidden=pool(selection).length>0;
   toggle.disabled=!fontsReady||!byId('empty').hidden;
-  buttonLabel.textContent=review?'开始复习':route?'开始 · '+route.title:'开始自由练习';
+  buttonLabel.textContent=review?'开始复习':route?'开麦练习 · '+route.title:'开始自由练习';
   byId('review').textContent=review?'退出复习':'复习错音 · '+progress.review.length+' 个';
 }
 function choose(values,next=null){
@@ -146,9 +138,11 @@ function saveCompleted(){
   const completed=index+Number(timer!==null);
   while(checkpoint<completed){
     const batch=questions.slice(checkpoint,Math.min(completed,checkpoint+10));
+    if(temporary){checkpoint+=batch.length;continue;}
     const store=loadPlaying();
     const entries=duo?batch.map(q=>({...q,note:{key:q.note.id}})):batch;
     finishSet(courseProgress(store),entries,summaryOf(batch).counts,rangeName,key?.id||route?.id);
+    if(duo && batch.length===10 && summaryOf(batch).counts.first>=8)courseProgress(store).passed=true;
     if(!savePlaying(store)){
       byId('notice').textContent='本机保存失败，请检查存储空间';
       return false;
@@ -216,12 +210,12 @@ function renderReference(answer=false){
   byId('boardTitle').textContent='指板参考';
   byId('boardText').textContent='当前练习范围 · 查看不计提示';
   const field=labelMode==='name'?'name':'solfege';
-  const reference=(duo?duo.duetPositions(key):pool(selection)).map(n=>({...n,label:n.pitch[field]}));
+  const reference=(duo?duo.duetPositions(key):pool(selection)).map(n=>({...n,label:n.pitch[field],emphasis:duo && n.string>=4 && [key.scale[0],key.scale[4]].includes(n.pitch.pitchClass)}));
   for(const b of byId('labels').children)b.setAttribute('aria-pressed',b.value===labelMode);
   renderFingerboard(box,{disabled:true,reference,orientation,
     ariaLabel:reference.map(n=>n.string+'弦'+n.fret+'品 '+n.label).join('，')});
   // Mixed practice includes both spellings. Always show both, independent of the prompt.
-  byId('aliases').textContent='';
+  byId('aliases').textContent=duo?'金色 · 主音与属音　浅绿 · 其他低音　深色 · 高音':'';
   if(!duo&&(selection.mode==='all'||selection.review)){
     const flats=pool({...selection,mode:'flat'}).filter(n=>!n.pitch.isNatural);
     const pairs=flats.map(n=>reference.find(r=>r.key===n.key).label+'='+n.pitch[field]);
@@ -272,6 +266,11 @@ function draw(){
 function advance(){
   clearTimeout(timer);
   timer=null;
+  if(!temporary){
+    const stats=loadProgress();
+    streak(stats,summaryOf([current()]).counts.first===1);
+    saveProgress(stats);
+  }
   if(!current().skipped)correct++;
   if(current().skipped||current().events.some(e=>e.valid&&!e.right))mistakes.add((duo?.label||targetName)(current().note));
   index++;
@@ -296,7 +295,7 @@ function advance(){
 function finish(){
     if(finished)return;
     stop();
-    if(!index){location.replace(duo?location.href:'./');return;}
+    if(!index){location.replace('../#/play');return;}
     const saved=saveCompleted();
     finished=true;
     document.body.classList.remove('paper');
@@ -307,6 +306,7 @@ function finish(){
     byId('results').hidden=false;
     byId('summary').textContent=data.summary;
     const {first,retry,skip:skipped,miss,timeout}=data.counts;
+    receipt(byId('results'),'识谱弹奏',rangeName,first,prior.total+index,first+retry);
     byId('stats').innerHTML=[['首次正确',first],['提示或重试',retry],['跳过',skipped]]
       .map(([label,count])=>'<div><b>'+count+'</b><p>'+label+'</p></div>').join('');
     document.querySelector('#results h1').textContent='完成 '+(prior.total+index)+' 题 · 答对 '+correct;
@@ -404,6 +404,7 @@ function stop(name = '麦克风已关闭', text = '点击开麦继续练习。')
   }
 }
 async function start(testing=false) {
+  if(rule && !temporary)return;
   byId('notice').textContent='';
   snapshot.textContent='';
   feedback();
@@ -497,7 +498,9 @@ document.addEventListener('freeze', () => stop());
 toggle.disabled=true;
 const params=new URLSearchParams(location.search);
 const selected=routes.find(r=>r.id===params.get('level'));
-if(selected)choose(selected.config,selected);
+if(!duo && params.get('level')==='free' && !params.has('strings')){
+  choose({mode:'all'});byId('scope').open=true;
+}else if(selected)choose(selected.config,selected);
 else if(params.get('level')==='free' && Object.hasOwn(modeLabel,params.get('mode')) &&
   /^[1-6]{1,6}$/.test(params.get('strings'))&&/^[0-3]{1,4}$/.test(params.get('frets'))){
   choose({mode:params.get('mode'),strings:[...params.get('strings')].map(Number),frets:[...params.get('frets')].map(Number)});
@@ -507,7 +510,23 @@ if(!duo && location.hash==='#review'){
   history.replaceState(null,'',location.pathname);
   if(progress.review.length)byId('review').click();
 }
-ensureStaffFonts().then(()=>{fontsReady=true;if(!duo)buildRoutes();updateSelection();});
+ensureStaffFonts().then(()=>{
+  fontsReady=true;
+  updateSelection();
+  const preview=document.createElement('section');
+  preview.id='listenSample';
+  byId('intro').prepend(preview);
+  const free=params.get('level')==='free';
+  byId('scope').hidden=!free;
+  const refresh=()=>{
+    const n=duo?playingPairs(key)[0]:pool(selection)[0];
+    preview.innerHTML='<h2>'+rangeName+'</h2><div></div><small>'+(temporary?'临时练习 · 不改变进度':'仅在本机判断，不保存或上传录音')+'</small>';
+    if(n)renderStaff(preview.querySelector('div'),duo?n.low.pitch:n.pitch,{high:n.high?.pitch,duetKey:key,width:272,height:150,staveY:13});
+  };
+  refresh();
+  byId('intro').addEventListener('click',refresh);
+  byId('review').addEventListener('click',refresh);
+});
 const options={...defaults};
 function configure() {
   options.rise=Number(byId('rise').value);

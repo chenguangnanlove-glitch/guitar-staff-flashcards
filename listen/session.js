@@ -122,15 +122,4 @@ export function report(questions,system,rates,range="全六弦",prior={total:0},
   return {summary,text,counts:{first,retry,skip,miss,timeout,assisted}};
 }
 
-export const routes=[
-  ['六根空弦','六弦 · 0 品',{frets:[0]}],
-  ['上三弦自然音','1–3 弦 · 0–3 品',{strings:groups.upper}],
-  ['下三弦自然音','4–6 弦 · 0–3 品',{strings:groups.lower}],
-  ['全六弦自然音','六弦 · 0–3 品',{}],
-  ['升号专项','六弦 · 1–3 品',{mode:'sharp'}],
-  ['降号专项','六弦 · 1–3 品',{mode:'flat'}],
-  ['前三品混合','六弦 · 0–3 品',{mode:'all'}]
-].map(([title,scope,values],i)=>({
-  id:String(i+1).padStart(2,'0'),title,scope,
-  config:{strings:groups.mixed,frets:[0,1,2,3],mode:'natural',...values}
-}));
+export {routes} from '../js/paper.js';
