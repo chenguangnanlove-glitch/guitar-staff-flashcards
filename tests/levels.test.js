@@ -87,10 +87,13 @@ test('5 级制里达到第 3 级才算掌握', () => {
 
 test('解锁链与手动解锁', () => {
   const progress = createProgress();
-  assert.equal(isLevelUnlocked(LEVEL_BY_ID['p1-upper'], progress, SETTINGS), true);
-  assert.equal(isLevelUnlocked(LEVEL_BY_ID['p1-lower'], progress, SETTINGS), false);
-  progress.levels['p1-upper'] = { completedAt: Date.now(), groupsPlayed: 1, lastGroup: null };
-  assert.equal(isLevelUnlocked(LEVEL_BY_ID['p1-lower'], progress, SETTINGS), true);
+  for (const level of Object.values(LEVEL_BY_ID)) {
+    assert.equal(isLevelUnlocked(level, progress, SETTINGS), level.order <= 6, level.id);
+  }
+  assert.deepEqual(progress.levels, {});
+  progress.levels.p3 = { completedAt: Date.now(), groupsPlayed: 1, lastGroup: null };
+  assert.equal(isLevelUnlocked(LEVEL_BY_ID.p4, progress, SETTINGS), true);
+  assert.equal(isLevelUnlocked(LEVEL_BY_ID.p5, progress, SETTINGS), false);
   assert.equal(isLevelUnlocked(LEVEL_BY_ID.mixed, progress, { ...SETTINGS, unlockAll: true }), true);
 });
 

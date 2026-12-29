@@ -23,7 +23,7 @@ if(duo){
   byId('pairMenu').hidden=false;
   byId('clarity').closest('label').hidden=true;
   byId('rise').value=7;
-  document.querySelector('header strong').textContent='双音练习';
+  document.querySelector('header strong').textContent='识谱弹奏';
   byId('back').href='./';
   for(const b of document.querySelectorAll('[data-key]')){
     b.setAttribute('aria-pressed',duo.keyFor(b.dataset.key)===key);
@@ -76,7 +76,7 @@ function updateSelection(){
   rangeName=review?'错音复习':modeLabel[mode]+' · '+scope;
   byId('choice').textContent=scope;
   byId('rangeLabel').textContent=review?'错音复习':scope;
-  if(route)rangeName=route.id+' '+route.title;
+  if(route)rangeName='第'+Number(route.id)+'关 · '+route.title;
   for(const b of document.querySelectorAll('[data-route]'))b.setAttribute('aria-pressed',b.dataset.route===route?.id);
   byId('choice').textContent=route||review?'自选弦与品':modeLabel[mode]+' · '+scope;
   for(const b of document.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',!review &&
@@ -312,9 +312,14 @@ function finish(){
     window.scrollTo(0,0);
 }
 byId('end').onclick=finish;
-byId('back').onclick=e=>{
-  if(questions&&!finished){e.preventDefault();finish();}
-};
+function leavePlaying(){
+  if(questions&&!finished)finish();
+  else {stop();location.replace(byId('back').href);}
+}
+byId('back').onclick=e=>{e.preventDefault();leavePlaying();};
+window.addEventListener('popstate',()=>{
+  if(questions)leavePlaying();
+});
 
 skip.onclick=()=>{
   if(!active?.listener || timer!==null)return;
@@ -326,7 +331,7 @@ byId('again').onclick=()=>{
   if(selection.review)return byId('repeat').click();
   location.replace('./?level='+(route?.id||'free')+'&mode='+selection.mode+'&strings='+selection.strings.join('')+'&frets='+selection.frets.join(''));
 };
-byId('repeat').onclick=()=>{location.hash='review';location.reload();};
+byId('repeat').onclick=()=>{history.replaceState(null,'','./#review');location.reload();};
 byId('copy').onclick=async()=>{
   const field=byId('report');
   try{
@@ -455,9 +460,13 @@ async function start(testing=false) {
     byId('play').hidden=false;
     skip.hidden=false;
     byId('end').hidden=byId('suggest').hidden=false;
-    document.querySelector('header strong').textContent=route?rangeName:selection.review?'错音复习':'自由练习';
+    document.querySelector('header strong').textContent=duo?'双音 · '+key.title:route?rangeName:selection.review?'错音复习':'自由练习';
     byId('tip').textContent='弹中间高亮的音 · 答对后自动前进';
-    questions??=newBatch();
+    if(!questions){
+      questions=newBatch();
+      // Keep system Back on the same exit path as the header during a live set.
+      history.pushState({playing:true},'',location.href);
+    }
     rates.add(session.ctx.sampleRate);
     draw();
     window.scrollTo(0,0);

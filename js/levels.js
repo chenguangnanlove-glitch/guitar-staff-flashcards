@@ -285,7 +285,8 @@ export function getLevelStatus(level, progress, settings) {
 
 export function isLevelUnlocked(level, progress, settings) {
   const index = getLevelIndex(level.id);
-  if (index <= 0) return true;
+  if (index < 0) return false;
+  if ([1, 2, 3].includes(LEVELS[index].position)) return true;
   if (settings.unlockAll) return true;
   const previous = LEVELS[index - 1];
   return Boolean(progress?.levels?.[previous.id]?.completedAt);
