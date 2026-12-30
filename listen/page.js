@@ -1,8 +1,8 @@
-import {duetRule,receipt,streak} from '../js/paper.js';
+import {duetRule,receipt,streak,duetLesson,playedDistance} from '../js/paper.js';
 import {loadProgress,loadClassical,saveProgress} from '../js/storage.js';
 import {DUET_KEYS,playingPairs} from '../js/classical.js';
 import {renderFingerboard} from '../js/fingerboard.js';
-import {renderStaff,ensureStaffFonts} from '../js/staff.js';
+import {ensureStaffFonts} from '../js/staff.js';
 import {Listener,defaults} from '../pitch/listener.js';
 import {deck,device,name,record,report,pool,targetName,finishSet,routes} from './session.js';
 import {applyTheme} from '../js/theme.js';
@@ -10,6 +10,17 @@ import {loadSettings,loadPlaying,savePlaying} from '../js/storage.js';
 
 const params=new URLSearchParams(location.search);
 const lab=params.get('lab')==='mic';
+function consumeStart(){
+  try{
+    const intent=JSON.parse(sessionStorage.getItem('gsf:mic-intent'));
+    sessionStorage.removeItem('gsf:mic-intent');
+    if(!intent || location.hash!=='#'+intent.token)return false;
+    history.replaceState(null,'',location.pathname+location.search);
+    const age=Date.now()-intent.at;
+    return !lab && intent.query===location.search && age>=0 && age<15000 && !document.hidden;
+  }catch{return false;}
+}
+const requested=consumeStart();
 const mode=lab?null:params.get('duet');
 const duo=mode?await import('./pair/practice.js'):null;
 const key=duo?.keyFor(mode);
@@ -185,6 +196,19 @@ function staffWindow(){
 }
 
 const board=byId('board');
+let pendingSkip=false;
+function showLesson(skipped){
+  const lesson=duetLesson(current().note);
+  lastTick=null;
+  byId('labels').hidden=byId('reveal').hidden=true;
+  byId('boardTitle').textContent=skipped?'已跳过 · 正确位置':'再试一次 · 建议指法';
+  byId('boardText').textContent=lesson.text;
+  byId('aliases').textContent='只判断音高，不判断弦品';
+  byId('boardStatus').textContent='判分暂停';
+  byId('closeBoard').textContent=skipped?'下一题':'继续弹奏';
+  renderFingerboard(byId('wood'),{disabled:true,targetPositions:lesson.targets,orientation:settings.boardOrientation});
+  board.showModal();
+}
 let labelMode=settings.referenceLabel;
 function renderReference(answer=false){
   const box=byId('wood'),orientation=settings.boardOrientation;
@@ -229,9 +253,14 @@ function closeBoard(){
   active?.listener?.reset();
   board.close();
   byId('wood').replaceChildren();
+  byId('closeBoard').textContent='返回谱面';
 }
-byId('closeBoard').onclick=closeBoard;
-board.oncancel=e=>{e.preventDefault();closeBoard();};
+function dismissBoard(){
+  closeBoard();
+  if(pendingSkip)advance();
+}
+byId('closeBoard').onclick=dismissBoard;
+board.oncancel=e=>{e.preventDefault();dismissBoard();};
 
 function draw(){
   const label=document.createElement('span');
@@ -255,6 +284,7 @@ function draw(){
 }
 
 function advance(){
+  pendingSkip=false;
   clearTimeout(timer);
   timer=null;
   if(!temporary){
@@ -323,8 +353,13 @@ window.addEventListener('popstate',()=>{
 
 skip.onclick=()=>{
   if(!active?.listener || timer!==null)return;
+  if(pendingSkip || board.open)return;
   current().skipped=true;
-  advance();
+  if(duo){
+    pendingSkip=true;
+    skip.disabled=true;
+    showLesson(true);
+  }else advance();
 };
 byId('again').onclick=()=>{
   if(duo)return location.reload();
@@ -365,7 +400,7 @@ const help='若无法开麦，请用系统浏览器打开。';
 
 function show(name, text) {
   byId('feedback').hidden=false;
-  byId('feedback').classList.toggle('listening',name==='等待新拨弦'&&!verdict.textContent&&text==='请弹高亮的音');
+  byId('feedback').classList.toggle('listening',name==='等待新拨弦'&&!verdict.textContent&&(text==='请弹高亮的音'||text==='同时弹中间高亮的两个音'));
   if(!lab && (text==='请弹高亮的音'||text==='同时弹中间高亮的两个音'||text==='止弦后再弹'))name='';
   if (title.textContent !== name) title.textContent = name;
   if (hint.textContent !== text) hint.textContent = text;
@@ -381,6 +416,7 @@ function stop(name = '麦克风已关闭', text = '点击开麦继续练习。')
   lastTick=null;
   active = null;
   clearTimeout(session.timer);
+  clearTimeout(session.audioWait);
   cancelAnimationFrame(session.frame);
   if (session.stream) session.stream.getTracks().forEach(track => track.stop());
   if (session.source) session.source.disconnect();
@@ -392,9 +428,9 @@ function stop(name = '麦克风已关闭', text = '点击开麦继续练习。')
   skip.hidden=true;
   probe.disabled=false;
   probe.textContent='开麦测试';
-  buttonLabel.textContent = byId('intro').hidden?'开麦继续':'开始弹奏';
+  buttonLabel.textContent = session.listener?'开麦继续':'开启麦克风';
   toggle.setAttribute('aria-pressed','false');
-  if(timer!==null)advance();
+  if(timer!==null || pendingSkip)advance();
   show(name, text);
   if(session.testing && name==='麦克风已关闭')byId('feedback').hidden=true;
   if(/失败|权限|超时|未找到|中断|没有可用/.test(name)){
@@ -445,6 +481,14 @@ async function start(testing=false) {
     track.onended = () => {
       if (active === session) stop('麦克风连接中断','请检查系统权限或设备连接，再重新开启。');
     };
+    if(session.ctx.state!=='running'){
+      session.audioWait=setTimeout(()=>{
+        if(active===session && session.ctx.state!=='running')stop('请点击开启麦克风','浏览器需要再次点击授权');
+      },1200);
+      await session.ctx.resume();
+      if(active!==session || document.hidden)return;
+      clearTimeout(session.audioWait);
+    }
     mic(true);
     if(testing){
       probe.textContent='结束测试';
@@ -454,19 +498,12 @@ async function start(testing=false) {
     debug.open=false;
     byId('optional').hidden=true;
     buttonLabel.textContent='暂停';
-    document.body.classList.add('paper');
     mic(true);
-    byId('intro').hidden=true;
-    byId('play').hidden=false;
+    byId('tip').hidden=!temporary;
+    byId('tip').textContent='临时练习 · 不改变进度';
     skip.hidden=false;
     byId('end').hidden=byId('suggest').hidden=false;
-    document.querySelector('header strong').textContent=duo?'双音 · '+key.title:route?rangeName:selection.review?'错音复习':'自由练习';
-    byId('tip').textContent='弹中间高亮的音 · 答对后自动前进';
-    if(!questions){
-      questions=newBatch();
-      // Keep system Back on the same exit path as the header during a live set.
-      history.pushState({playing:true},'',location.href);
-    }
+    if(!history.state?.playing)history.pushState({playing:true},'',location.href);
     rates.add(session.ctx.sampleRate);
     draw();
     window.scrollTo(0,0);
@@ -490,7 +527,10 @@ debug.ontoggle=()=>{if(!debug.open && active?.testing)stop();};
 toggle.onclick=()=>{
   if(active?.testing)stop();
   if(active)stop();
-  else start();
+  else {
+    if(!questions)prepareQuestion();
+    start();
+  }
 };
 document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
 window.addEventListener('pagehide', () => {stop();saveCompleted();});
@@ -519,25 +559,28 @@ if(!duo && location.hash==='#review'){
   history.replaceState(null,'',location.pathname);
   if(progress.review.length)choose({strings:allStrings,frets:[0,1,2,3],review:progress.review});
 }
+function prepareQuestion(){
+  questions=newBatch();
+  document.body.classList.add('paper');
+  byId('intro').hidden=true;
+  byId('play').hidden=false;
+  document.querySelector('header strong').textContent=duo||route?rangeName:selection.review?'错音复习':'自由练习';
+  draw();
+  const scope=duo?'第一把位 · 同时弹响低音和高音':(route?.scope||rangeName)+' · 每次弹一个音';
+  show('准备弹奏',scope);
+  buttonLabel.textContent='开启麦克风';
+  byId('tip').hidden=false;
+  byId('tip').textContent=(temporary?'临时练习 · ':'')+'声音仅在本机分析，不上传、不保存';
+}
 if(!lab)ensureStaffFonts().then(()=>{
   fontsReady=true;
   updateSelection();
-  const preview=document.createElement('section');
-  preview.id='listenSample';
-  byId('intro').prepend(preview);
-  if(temporary){
-    byId('tip').textContent='临时练习 · 不改变进度';
-    byId('tip').hidden=false;
+  if(params.get('level')==='free' && !duo){
+    byId('intro').hidden=false;
+    return;
   }
-  const free=params.get('level')==='free';
-  byId('scope').hidden=!free;
-  const refresh=()=>{
-    const n=duo?playingPairs(key)[0]:pool(selection)[0];
-    preview.innerHTML='<h2>'+rangeName+'</h2><div></div>';
-    if(n)renderStaff(preview.querySelector('div'),duo?n.low.pitch:n.pitch,{high:n.high?.pitch,duetKey:key,width:208,height:150,staveY:13});
-  };
-  refresh();
-  byId('intro').addEventListener('click',refresh);
+  prepareQuestion();
+  if(requested)start();
 });
 const options={...defaults};
 function configure() {
@@ -609,13 +652,18 @@ function pairFrame(listener,data,now){
   if(!result && started)result={hz:[],reason:'未稳定'};
   if(!result && !last?.timeout && q.ms-(last?.ms||0)>6000)
     result={hz:[],timeout:true,reason:'暂无稳定输入'};
-  if(!result)return show(listener.state,listener.ready?'同时弹中间高亮的两个音':'止弦后再弹');
+  if(!result)return show(listener.ready?'等待新拨弦':listener.state,listener.ready?'同时弹中间高亮的两个音':'止弦后再弹');
   listener.pendingUntil=0;
   listener.lastResponse=now;
   const attempt=duo.assess(q,result,options.rise);
   snapshot.textContent=attempt.description;
   if(attempt.right)return succeed(attempt.message);
-  feedback(attempt.valid||result.hz.length===1?attempt.message:'没听清，请止弦再弹',attempt.valid?'wrong':'missed');
+  if(attempt.valid && q.events.filter(e=>e.valid&&!e.right).length===2){
+    showLesson(false);
+    return;
+  }
+  feedback(attempt.valid?playedDistance(attempt.offsets)||attempt.message:
+    result.hz.length===1?attempt.message:'没听清，请止弦再弹',attempt.valid?'wrong':'missed');
   show('请先止弦',attempt.valid?'再弹一次，或查看提示':'没听清不扣分');
 }
 

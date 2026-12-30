@@ -114,7 +114,7 @@ export function report(questions,system,rates,range="全六弦",prior={total:0},
     ].join('\n');
   });
   const summary='独立首次答对 '+first+' 题 · 提示或重试后答对 '+retry+' 题\n跳过 '+skip+' 题 · 未稳定识别 '+miss+' 次 · 超时 '+timeout+' 次';
-  const text=['看谱弹奏 v2.1 · '+range+' · 0–3 品 · '+(prior.total+questions.length)+' 题',system,
+  const text=['识谱弹奏 · '+range+' · 0–3 品 · '+(prior.total+questions.length)+' 题',system,
     '分析采样率 '+[...rates].join(' / ')+' Hz · 实音 ±40 音分',
     pairLabel?'双音 · 每 10 题保存进度，结束时保存余下题目':'默认起音 '+defaults.rise+'dB / 清晰度 '+defaults.clarity+'，实际设置见各次记录',
     summary,'查看本题提示 '+assisted+' 题（含跳过） · 超限次数仅统计有效错误','用时从本题可检测时起，暂停不计。'+(pairLabel?6:15)+' 秒无检测提示一次，可继续弹。未判分不算错。',

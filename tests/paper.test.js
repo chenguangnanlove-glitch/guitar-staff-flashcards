@@ -37,3 +37,29 @@ test('连对与当地日历连续天数独立，支持旧存档和新存档',()=
   streak(p,true,day(34));
   assert.deepEqual(streak(p,undefined,day(34)),{days:1,run:1});
 });
+
+import {duetLesson,playedDistance,tapDistance} from '../js/paper.js';
+import {playingPairs} from '../js/classical.js';
+import {assess} from '../listen/pair/practice.js';
+import {report} from '../listen/session.js';
+test('双音教学只读真实偏差，未判分、重试、跳过和手动提示分别计数',()=>{
+  const pair=playingPairs(DUET_KEYS[1]).find(p=>p.high.pitch.pitchClass===8);
+  const q={note:pair,events:[],ms:0};
+  const hz=[pair.low,pair.high].map(n=>440*2**((n.actualMidi-69)/12));
+  const grade=f=>assess(q,{hz:f},7);
+  assert.equal(grade([hz[0]]).valid,false);
+  assert.equal(assess(q,{hz,reason:'未稳定'},7).valid,false);
+  assert.equal(playedDistance(grade([hz[0],hz[1]*2**(-1/12)]).offsets),'高音偏低约 1 个半音');
+  assert.equal(playedDistance(grade([hz[0]*2**(1/12),hz[1]]).offsets),'低音偏高约 1 个半音');
+  assert.equal(q.events.filter(e=>e.valid&&!e.right).length,2);
+  const before=JSON.stringify(q);
+  const lesson=duetLesson(pair,{low:pair.low});
+  assert.match(lesson.text,/G♯ · sol♯/);
+  assert.equal(lesson.targets.length,2);
+  assert.equal(tapDistance(pair,'high',{string:3,fret:0}),'高音偏低1 个半音');
+  assert.equal(JSON.stringify(q),before);
+  assert.ok(grade(hz).right);
+  const skipped={...q,skipped:true,events:[]};
+  const {counts}=report([q,skipped],'',new Set(),'A',undefined,()=>pair.id);
+  assert.deepEqual(counts,{first:0,retry:1,skip:1,miss:2,timeout:0,assisted:0});
+});

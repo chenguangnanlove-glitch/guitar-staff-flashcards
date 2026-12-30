@@ -35,5 +35,5 @@ export function assess(q,result,rise){
   }else if(r.hz.length===1)message='只听清一个音';
   const description=[valid?message:'未判分',r.reason,heard,valid?r.offsets.map(v=>v.toFixed(1)).join(' / ')+' 音分':'','起音 '+rise+'dB'].filter(Boolean).join(' · ');
   q.events.push({ms:q.ms,valid,right:r.ok,timeout:!!r.timeout,description});
-  return {valid,right:r.ok,message,description};
+  return {valid,right:r.ok,message,description,offsets:r.offsets};
 }

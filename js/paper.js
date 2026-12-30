@@ -36,7 +36,7 @@ export function duetRule(key,progress,classical,playing,settings){
     (notes && third.config.strings.every(string=>third.config.frets.every(fret=>{
       const note=makeNote(string,fret);
       return !note.pitch.isNatural || notes.includes(note.key);
-    })))?'':'完成第 3 关（答题通关或弹奏本级全部音位独立首答正确）';
+    })))?'':'完成第3关（答题通关或弹奏本关全部音位独立首答正确）';
 }
 
 // Only the summary and sharing controls are shared. Each mode supplies its own report.
@@ -86,4 +86,27 @@ export function receipt(host,mode,title,{first,total,final,note='',extra='',shar
     a.download='识谱练习成绩.png';a.href=canvas.toDataURL();a.click();
   };
   host.prepend(box);
+}
+
+// Derive teaching text without recording an answer or a manual hint.
+export function duetLesson(pair,selected={}){
+  const match=pair.options.find(option=>Object.entries(selected).every(([side,n])=>
+    n.string===option[side].string && n.fret===option[side].fret)) || pair.options[0];
+  const targets=[match.low,match.high];
+  const text=targets.map((n,i)=>(i?'高音':'低音')+'　'+n.pitch.name.replace('#','♯')+' · '+n.pitch.solfege+'　'+n.string+' 弦'+(n.fret?' '+n.fret+' 品':'空弦')).join('\n');
+  return {targets,text};
+}
+
+export function tapDistance(pair,side,position){
+  const delta=makeNote(position.string,position.fret).actualMidi-pair[side].actualMidi;
+  return (side==='low'?'低音':'高音')+(delta===0?'音高对了，请换一个位置':(delta>0?'偏高':'偏低')+Math.abs(delta)+' 个半音');
+}
+
+export function playedDistance(offsets){
+  return offsets.flatMap((value,i)=>{
+    if(!Number.isFinite(value)||Math.abs(value)<=40+1e-7)return [];
+    const semis=Math.abs(value)/100;
+    const amount=semis<0.95?'约 '+Math.round(semis*100)+' 音分':'约 '+Number(semis.toFixed(1))+' 个半音';
+    return [(i?'高音':'低音')+(value>0?'偏高':'偏低')+amount];
+  }).join('，');
 }
