@@ -283,3 +283,12 @@ body.book141 main{padding: max(12px,env(safe-area-inset-top)) 16px 0;gap:0;min-h
 #board141::backdrop{background:#26211855}
 #board141 svg{display:block;width:100%;height:auto;max-height:52dvh;margin:14px 0}
 #board141 button{width:100%}
+.piece141+.piece141{margin-top:12px}
+.book141 .piece141{padding:14px 16px 10px}
+.book141 .excerpt141{margin:0 0 5px}
+.excerpt141 svg{max-height:92px}
+.demo142{display:flex;gap:8px;justify-content:center;margin-bottom:10px}
+.demo142 :is(button,select){font:inherit;font-size:15px;min-height:42px;padding:0 12px;border-radius:14px;border:1px solid #e5d9be;background:#fffdf7;color:#263332}
+.demo142 button:first-child{flex:1;font-weight:600}
+.demo142 button[aria-pressed=true]{background:#fff0c5;border-color:#e8bd5a}
+.book141 #music141 svg{min-height:min(105vw,410px);max-height:calc(100dvh - 328px)}

@@ -657,7 +657,7 @@ function pairFrame(listener,data,now){
 
 function monitor(session,track) {
   const ctx=session.ctx;
-  const listener=session.listener=duo?new duo.PairListener(ctx.sampleRate):new Listener(ctx.sampleRate,selection.strings.some(n=>n>3));
+  const listener=session.listener=duo?new duo.PairListener(ctx.sampleRate):new Listener(ctx.sampleRate,songPlayer?.includeBass ?? selection.strings.some(n=>n>3));
   const analyser=ctx.createAnalyser();
   analyser.fftSize=listener.size;
   session.source=ctx.createMediaStreamSource(session.stream);
