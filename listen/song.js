@@ -44,6 +44,11 @@ function engrave(host,song,preview=false){
     stave.setNoteStartX(stave.getNoteStartX()+10);
     V.Formatter.FormatAndDraw(ctx,stave,notes);
     if(preview)return;
+    const left=k%2?split:4,right=k%2?472:split;
+    const box=add('rect',{'data-bar':k,x:left+2,y:stave.getYForLine(0)-52,
+      width:right-left-4,height:144,rx:9,fill:'transparent',stroke:'none',
+      role:'button','aria-label':'第 '+(k+1)+' 小节'});
+    svg.prepend(box);
     notes.forEach((n,i)=>{
       const x=n.getAbsoluteX()+6,top=stave.getYForLine(0);
       const node=n.getSVGElement();
@@ -65,8 +70,8 @@ function engrave(host,song,preview=false){
   if(preview)return;
   const cursor=add('rect',{width:26,height:73,rx:7,fill:'#f6dc89',opacity:.56,stroke:'none'});
   svg.prepend(cursor);
-  return position=>{
-    marks.forEach(({node},i)=>node.classList.toggle('played',i<position));
+  return (position,start=0)=>{
+    marks.forEach(({node},i)=>node.classList.toggle('played',i>=start&&i<position));
     const current=marks[position];
     cursor.style.display=current?'':'none';
     if(!current)return;
@@ -115,7 +120,8 @@ export function openBook(id,{toggle,stop,orientation}){
   }
   const notes=song.notes;
   let position=progress(song),running=false,free=false,lastHit=0;
-  const complete=()=>position===notes.length;
+  let range=null,choosing=false,first=null,fullPosition=position,laps=0;
+  const complete=()=>!range&&position===notes.length;
   main.insertAdjacentHTML('beforeend',`<div class="leaf141"><h1>${song.title}</h1><p>${song.subtitle}</p><div id="music141"></div></div>
     <div class="musicDock"><div role="status" id="message141"></div>
     <div class="demo142"><button id="demo142">示范播放</button><button id="end142" hidden>停止</button>
@@ -123,11 +129,64 @@ export function openBook(id,{toggle,stop,orientation}){
     <div class="musicButtons"><button id="run141"></button><button id="fingers141">指板提示</button></div></div>
     <dialog id="board141"><strong></strong><div></div><button>返回曲谱</button></dialog>`);
   const by=id=>document.getElementById(id);
-  const move=engrave(by('music141'),song);
+  const score=by('music141'),draw=engrave(score,song);
+  const move=i=>draw(i,range?.start??0);
   const run=by('run141'),hint=by('fingers141'),dialog=by('board141'),msg=by('message141');
   const count=document.createElement('span');
   count.className='count141';
   header.append(count);
+  header.insertAdjacentHTML('beforeend','<button id="loop144" aria-pressed="false">循环</button>');
+  const loop=by('loop144'),subtitle=main.querySelector('.leaf141 p');
+  const boxes=[...score.querySelectorAll('[data-bar]')];
+  function mark(a,b){
+    for(const box of boxes){
+      const i=Number(box.dataset.bar);
+      box.classList.toggle('selectedBar',a!=null&&i>=a&&i<=b);
+      box.setAttribute('tabindex',choosing?'0':'-1');
+    }
+  }
+  function selectBars(select){
+    stop();
+    endDemo();
+    if(!range&&!choosing)fullPosition=position;
+    range=null;first=null;laps=0;beat=0;position=fullPosition;
+    choosing=select;
+    mark(null,null);
+    score.classList.toggle('selectBars',select);
+    loop.textContent=select?'取消':'循环';
+    loop.setAttribute('aria-pressed',String(select));
+    for(const button of [demo,speed,run,hint])button.disabled=select;
+    subtitle.textContent=select?'点选起始小节':song.subtitle;
+    count.textContent=position+' / '+notes.length;
+    paused();
+    move(select?-1:position);
+    if(select)msg.textContent='同一小节点两次，可单独循环';
+  }
+  loop.onclick=()=>selectBars(!range&&!choosing);
+  function pick(k){
+    if(!choosing)return;
+    if(first===null){
+      first=k;mark(k,k);subtitle.textContent='点选结束小节';return;
+    }
+    const a=Math.min(first,k),b=Math.max(first,k);
+    const offset=i=>song.bars.slice(0,i).flat().length;
+    range={a,b,start:offset(a),end:offset(b+1)};
+    choosing=false;
+    score.classList.remove('selectBars');
+    mark(a,b);
+    loop.textContent='退出循环';
+    for(const button of [demo,speed,run,hint])button.disabled=false;
+    subtitle.innerHTML='第 '+(a+1)+(b===a?'':'–'+(b+1))+' 小节 · <button id="repick144">重选</button>';
+    by('repick144').onclick=()=>selectBars(true);
+    position=range.start;
+    update();paused();
+  }
+  for(const box of boxes){
+    box.onclick=()=>pick(Number(box.dataset.bar));
+    box.onkeydown=e=>{
+      if(e.key==='Enter'||e.key===' '){e.preventDefault();box.onclick();}
+    };
+  }
   header.insertAdjacentHTML('beforeend','<button id="handSettings" aria-label="指法设置"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M9 2H15L16 5L19 5L22 10L20 12L22 14L19 19L16 19L15 22H9L8 19L5 19L2 14L4 12L2 10L5 5L8 5ZM16 12a4 4 0 1 1-8 0a4 4 0 1 1 8 0"/></svg></button>');
   main.insertAdjacentHTML('beforeend',`<dialog id="handSheet" aria-label="指法设置">
     <form method="dialog"><button aria-label="关闭">×</button></form>
@@ -150,15 +209,15 @@ export function openBook(id,{toggle,stop,orientation}){
   }
   let saved=true;
   function update(){
-    count.textContent=free?'自由看谱':position+' / '+notes.length;
-    if(!free)try{
+    count.textContent=range?'第 '+(laps+1)+' 遍':free?'自由看谱':position+' / '+notes.length;
+    if(!free&&!range)try{
       localStorage.setItem(keyFor(song),JSON.stringify({position}));
     }catch{saved=false;}
     move(free?-1:position);
   }
   function paused(text){
     running=false;
-    run.textContent=complete()?'再练一次':position?'继续弹奏':'开始弹奏';
+    run.textContent=complete()?'再练一次':(range?laps||position!==range.start:position)?'继续弹奏':'开始弹奏';
     hint.textContent=complete()?'自由看谱':'指板提示';
     msg.textContent=complete()?'按顺序弹完 · '+position+' / '+notes.length+' 音'+(saved?'':' · 未保存'):
       (text?text+' · ':'')+'开麦后仅在本机分析，不上传、不保存';
@@ -177,7 +236,7 @@ export function openBook(id,{toggle,stop,orientation}){
     demo.textContent='示范播放';
     demo.setAttribute('aria-pressed','false');
     end.hidden=true;
-    count.textContent=free?'自由看谱':position+' / '+notes.length;
+    count.textContent=range?'第 '+(laps+1)+' 遍':free?'自由看谱':position+' / '+notes.length;
     move(free?-1:position);
     if(free)msg.textContent='自由看谱 · 不开麦，不计分';
     else paused();
@@ -193,11 +252,11 @@ export function openBook(id,{toggle,stop,orientation}){
     demo.setAttribute('aria-pressed','true');
     msg.textContent='合成练习音 · '+song.bpm*Number(speed.value)+' BPM · 麦克风已关';
     try{
-      closeAudio=playStudy(song,Number(speed.value),beat,i=>{
+      closeAudio=playStudy(song,Number(speed.value),beat,(i,lap)=>{
         beat=i;
-        count.textContent='示范 '+(i+1)+' / '+notes.length;
-        move(i);
-      },endDemo);
+        count.textContent=range?'示范 '+(lap+1)+' 遍':'示范 '+(i+1)+' / '+notes.length;
+        move((range?.start??0)+i);
+      },endDemo,range);
     }catch{endDemo(true);}
   }
   demo.onclick=()=>{
@@ -223,7 +282,7 @@ export function openBook(id,{toggle,stop,orientation}){
   hint.onclick=()=>{
     endDemo();
     if(complete()){
-      free=true;move(-1);
+      loop.hidden=true;free=true;move(-1);
       count.textContent='自由看谱';
       msg.textContent='自由看谱 · 不开麦，不计分';
       hint.hidden=true;
@@ -263,9 +322,11 @@ export function openBook(id,{toggle,stop,orientation}){
         return;
       }
       lastHit=performance.now();position++;
+      // Keep the listener alive across the boundary so ringing notes stay gated.
+      if(range&&position===range.end){position=range.start;laps++;}
       update();
       if(complete())stop();
-      else msg.textContent=position+' / '+notes.length+' 音 · '+(notes[position].actualMidi===q.note.actualMidi?'同音，再拨一次':'继续弹奏');
+      else msg.textContent=(range?(position-range.start)+' / '+(range.end-range.start):position+' / '+notes.length)+' 音 · '+(notes[position].actualMidi===q.note.actualMidi?'同音，再拨一次':'继续弹奏');
     }
   };
 }

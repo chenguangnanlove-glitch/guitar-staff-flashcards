@@ -95,7 +95,7 @@ const ICONS = {
   share: '<path d="M6 10L18 4V7L8 12L18 17V20L6 14Z"/><circle cx="6" cy="12" r="4"/><circle cx="18" cy="5" r="3.5"/><circle cx="18" cy="19" r="3.5"/>',
 };
 
-const APP_VERSION = '1.4.3';
+const APP_VERSION = '1.4.4';
 const SHARE_SITE_URL = 'https://guitar-staff-flashcards.pages.dev/';
 
 /* ---------- 状态 ---------- */

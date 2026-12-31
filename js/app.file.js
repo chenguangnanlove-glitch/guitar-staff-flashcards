@@ -2639,7 +2639,7 @@ let activeTone=null;
 function stopTone(){
   activeTone?.();
 }
-function playTone(song,speed,from,highlight,finish,tone=currentTone()){
+function playTone(song,speed,from,highlight,finish,tone=currentTone(),repeat=false){
   stopTone();
   const ctx=new (window.AudioContext||window.webkitAudioContext)();
   let source,frame,closed=false;
@@ -2670,18 +2670,25 @@ function playTone(song,speed,from,highlight,finish,tone=currentTone()){
     let length=samples.length;
     const minimum=Math.ceil(starts.at(-1)*rate);
     while(length>minimum&&Math.abs(samples[length-1])<1e-7)length--;
+    if(repeat){
+      // One audio-clock period, no extra tail or timer gap at the seam.
+      length=Math.round(starts.at(-1)*rate);
+      const fade=Math.round(.022*rate);
+      for(let i=0;i<fade;i++)samples[length-1-i]*=i/fade;
+    }
     const buffer=ctx.createBuffer(1,length,rate);
     buffer.copyToChannel(samples,0);
     const gain=ctx.createGain();
     gain.gain.value=tone.gain(song);
     source=ctx.createBufferSource();
     source.buffer=buffer;
+    source.loop=repeat;
     source.connect(gain).connect(ctx.destination);
     source.onended=()=>done();
     ready.then(()=>{
       if(closed)return;
       const origin=ctx.currentTime+.045;
-      let index=from-1;
+      let index=from-1,cycle=0;
       if(from){
         gain.gain.setValueAtTime(0,origin);
         gain.gain.linearRampToValueAtTime(tone.gain(song),origin+.003);
@@ -2689,8 +2696,13 @@ function playTone(song,speed,from,highlight,finish,tone=currentTone()){
       source.start(origin,starts[from]);
       function tick(){
         if(closed)return;
-        const time=ctx.currentTime-origin+starts[from];
-        while(index+1<song.notes.length&&time>=starts[index+1])highlight(++index);
+        let time=ctx.currentTime-origin+starts[from];
+        if(repeat&&ctx.currentTime>=origin){
+          const lap=Math.floor(time/buffer.duration);
+          if(lap!==cycle){index=-1;cycle=lap;}
+          time-=cycle*buffer.duration;
+        }
+        while(index+1<song.notes.length&&time>=starts[index+1])highlight(++index,cycle);
         frame=requestAnimationFrame(tick);
       }
       tick();
@@ -3061,7 +3073,7 @@ const ICONS = {
   share: '<path d="M6 10L18 4V7L8 12L18 17V20L6 14Z"/><circle cx="6" cy="12" r="4"/><circle cx="18" cy="5" r="3.5"/><circle cx="18" cy="19" r="3.5"/>',
 };
 
-const APP_VERSION = '1.4.3';
+const APP_VERSION = '1.4.4';
 const SHARE_SITE_URL = 'https://guitar-staff-flashcards.pages.dev/';
 
 /* ---------- 状态 ---------- */

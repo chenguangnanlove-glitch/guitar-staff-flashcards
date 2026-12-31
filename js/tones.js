@@ -22,7 +22,7 @@ let activeTone=null;
 export function stopTone(){
   activeTone?.();
 }
-export function playTone(song,speed,from,highlight,finish,tone=currentTone()){
+export function playTone(song,speed,from,highlight,finish,tone=currentTone(),repeat=false){
   stopTone();
   const ctx=new (window.AudioContext||window.webkitAudioContext)();
   let source,frame,closed=false;
@@ -53,18 +53,25 @@ export function playTone(song,speed,from,highlight,finish,tone=currentTone()){
     let length=samples.length;
     const minimum=Math.ceil(starts.at(-1)*rate);
     while(length>minimum&&Math.abs(samples[length-1])<1e-7)length--;
+    if(repeat){
+      // One audio-clock period, no extra tail or timer gap at the seam.
+      length=Math.round(starts.at(-1)*rate);
+      const fade=Math.round(.022*rate);
+      for(let i=0;i<fade;i++)samples[length-1-i]*=i/fade;
+    }
     const buffer=ctx.createBuffer(1,length,rate);
     buffer.copyToChannel(samples,0);
     const gain=ctx.createGain();
     gain.gain.value=tone.gain(song);
     source=ctx.createBufferSource();
     source.buffer=buffer;
+    source.loop=repeat;
     source.connect(gain).connect(ctx.destination);
     source.onended=()=>done();
     ready.then(()=>{
       if(closed)return;
       const origin=ctx.currentTime+.045;
-      let index=from-1;
+      let index=from-1,cycle=0;
       if(from){
         gain.gain.setValueAtTime(0,origin);
         gain.gain.linearRampToValueAtTime(tone.gain(song),origin+.003);
@@ -72,8 +79,13 @@ export function playTone(song,speed,from,highlight,finish,tone=currentTone()){
       source.start(origin,starts[from]);
       function tick(){
         if(closed)return;
-        const time=ctx.currentTime-origin+starts[from];
-        while(index+1<song.notes.length&&time>=starts[index+1])highlight(++index);
+        let time=ctx.currentTime-origin+starts[from];
+        if(repeat&&ctx.currentTime>=origin){
+          const lap=Math.floor(time/buffer.duration);
+          if(lap!==cycle){index=-1;cycle=lap;}
+          time-=cycle*buffer.duration;
+        }
+        while(index+1<song.notes.length&&time>=starts[index+1])highlight(++index,cycle);
         frame=requestAnimationFrame(tick);
       }
       tick();
