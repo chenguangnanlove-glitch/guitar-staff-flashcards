@@ -2919,7 +2919,7 @@ const ICONS = {
   share: '<path d="M6 10L18 4V7L8 12L18 17V20L6 14Z"/><circle cx="6" cy="12" r="4"/><circle cx="18" cy="5" r="3.5"/><circle cx="18" cy="19" r="3.5"/>',
 };
 
-const APP_VERSION = '1.4.0';
+const APP_VERSION = '1.4.1';
 const SHARE_SITE_URL = 'https://guitar-staff-flashcards.pages.dev/';
 
 /* ---------- 状态 ---------- */
@@ -3388,6 +3388,7 @@ function renderHome(notice=""){
       <div id="sample"></div>${c.rule?'<small>'+icon('lock')+' '+c.rule+'</small>':''}
     </article>
     <button class="ink" id="go"  ${c.rule?'disabled':''}>${c.rule?'尚未解锁':'开始练习'}</button>
+    <button class="ink" id="songBook">曲谱弹奏</button>
     <div class="tools"><button data-action="navigate" data-route="#/mistakes">${icon('notebook')}${count?`<b class="badge">${count}</b>`:''}<small>错题本</small></button>
     <button id="today">${icon('goal')}<small>今日 ${daily.count}/${state.settings.dailyGoal}</small></button>
     <button id="fire">${icon('flame')}<small>连对 ${s.run} 题</small></button><button id="days">${icon('clock')}<small>坚持 ${s.days} 天</small></button></div>
@@ -3444,6 +3445,7 @@ function renderHome(notice=""){
   $('#all').onclick=()=>openSheet(kind);
   $('#closeSheet').onclick=()=>sheet.close();
   for(const id of ['today','days','fire'])$('#'+id).onclick=()=>$('#daySheet').showModal();
+  $('#songBook').onclick=()=>location.href='./listen/?song=library';
   $('#go').onclick=e=>launch(c,play,false,e.isTrusted);
 }
 function teacherTools(){

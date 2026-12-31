@@ -9,9 +9,11 @@ import {applyTheme} from '../js/theme.js';
 import {loadSettings,loadPlaying,savePlaying} from '../js/storage.js';
 
 const params=new URLSearchParams(location.search);
+const songId=params.get('song');
+let songPlayer;
 const sequence=['10','infinite'].includes(params.get('round')) && !params.has('task');
 const fixed=sequence && params.get('round')==='10';
-const lab=params.get('lab')==='mic';
+const lab=!songId && params.get('lab')==='mic';
 function consumeStart(){
   try{
     const intent=JSON.parse(sessionStorage.getItem('gsf:mic-intent'));
@@ -23,7 +25,7 @@ function consumeStart(){
   }catch{return false;}
 }
 const requested=consumeStart();
-const mode=lab?null:params.get('duet');
+const mode=lab||songId?null:params.get('duet');
 const duo=mode?await import('./pair/practice.js'):null;
 const key=duo?.keyFor(mode);
 const newBatch=()=>duo?duo.exercise(key):deck(selection);
@@ -131,7 +133,7 @@ let prior={total:0}, checkpoint=0, finished=false, correct=0;
 const current=()=>questions[index];
 const summaryOf=qs=>report(qs,device(navigator.userAgent,navigator.maxTouchPoints),rates,rangeName,undefined,duo?.label);
 function saveCompleted(){
-  if(!questions || finished)return true;
+  if(songId || !questions || finished)return true;
   const completed=index+Number(timer!==null);
   while(checkpoint<completed){
     const batch=questions.slice(checkpoint,Math.min(completed,checkpoint+10));
@@ -399,6 +401,7 @@ function stop(name = '麦克风已关闭', text = '点击开麦继续练习。')
   probe.textContent='开麦测试';
   buttonLabel.textContent = session.listener?'开麦继续':'开启麦克风';
   toggle.setAttribute('aria-pressed','false');
+  if(songPlayer)return songPlayer.paused(name);
   if(timer!==null || pendingSkip)advance();
   show(name, text);
   if(session.testing && name==='麦克风已关闭')byId('feedback').hidden=true;
@@ -414,6 +417,7 @@ async function start(testing=false) {
   feedback();
   const Audio = window.AudioContext || window.webkitAudioContext;
   if (!window.isSecureContext || !Audio || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    if(songPlayer)return songPlayer.paused('请用支持开麦的系统浏览器');
     byId('notice').textContent=help;
     show('当前环境不支持开麦','请用系统浏览器打开 HTTPS 链接。');
     return;
@@ -421,6 +425,7 @@ async function start(testing=false) {
   if (document.hidden) return;
   const session = {testing};
   active = session;
+  songPlayer?.pending();
   if(testing)probe.textContent='取消测试';
   else{
     probe.disabled=true;
@@ -458,6 +463,7 @@ async function start(testing=false) {
       if(active!==session || document.hidden)return;
       clearTimeout(session.audioWait);
     }
+    if(songPlayer){songPlayer.ready();monitor(session,track);return;}
     mic(true);
     if(testing){
       probe.textContent='结束测试';
@@ -547,7 +553,12 @@ function prepareQuestion(){
   byId('tip').hidden=false;
   byId('tip').textContent=(temporary?'临时练习 · ':'')+'声音仅在本机分析，不上传、不保存';
 }
-if(!lab)ensureStaffFonts().then(()=>{
+if(songId){
+  const {openBook}=await import('./song.js');
+  await ensureStaffFonts();
+  selection.strings=[1];
+  songPlayer=openBook(songId,{toggle:()=>active?stop():start(),stop,orientation:settings.boardOrientation});
+}else if(!lab)ensureStaffFonts().then(()=>{
   fontsReady=true;
   updateSelection();
   if(params.get('level')==='free' && !duo){
@@ -663,6 +674,7 @@ function monitor(session,track) {
     if (now-previous>160) listener.reset();
     previous=now;
     if (ctx.state!=='running'||track.muted) {
+      if(songPlayer)return stop('音频中断，请重新开启');
       lastTick=null;
       listener.reset();
       feedback();
@@ -674,6 +686,7 @@ function monitor(session,track) {
     analyser.getFloatTimeDomainData(data);
     if(duo)return pairFrame(listener,data,now);
     const f=listener.frame(data,now,options);
+    if(songPlayer)return songPlayer.frame(f,options,ctx.sampleRate);
     level(Math.max(0,Math.min(100,Math.round((f.db+90)*100/84))));
     diagnostics.textContent=(f.hz>=listener.minHz?f.hz.toFixed(1)+' Hz':'— Hz')+' · 清晰度 '+f.clarity.toFixed(2)+' · '+ctx.sampleRate+' Hz\n音量 '+Math.round(f.db)+' dBFS · 底噪 '+Math.round(f.floor)+' dBFS';
     if(f.db>-115)lastInput=now;
