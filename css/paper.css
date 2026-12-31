@@ -283,11 +283,6 @@ body.book141 main{padding: max(12px,env(safe-area-inset-top)) 16px 0;gap:0;min-h
 .excerpt141 svg{max-height:92px}
 .book141 #music141 svg{min-height:min(105vw,410px);max-height:calc(100dvh - 328px)}
 .hide-leftHand .leftHand,.hide-rightHand .rightHand{visibility:hidden}
-#handSettings,#handSheet button{display:grid;place-items:center;width:44px;height:44px;background:transparent;border:0;color:#263332;padding:0;font-size:25px}
-#handSheet{position:fixed;inset:auto 0 0;margin:auto;width:min(100%,520px);max-width:100%;border:0;border-radius:24px 24px 0 0;background:#faf7ef;color:#263332;padding:8px 20px max(22px,env(safe-area-inset-bottom))}
-#handSheet::backdrop{background:#26211855}
-#handSheet button{margin-left:auto}
-#handSheet label{display:flex;align-items:center;justify-content:space-between;min-height:58px;font-size:17px}
 #handSheet input{appearance:none;width:48px;height:28px;border:1px solid #cfc8b8;border-radius:20px;background:#ece8df;padding:3px}
 #handSheet input:checked{background:#fff0c5;border-color:#e8bd5a}
 #handSheet input:before{content:'';display:block;width:20px;height:20px;background:#827f77;border-radius:50%}
@@ -386,3 +381,36 @@ body .desk .tools button{box-shadow:none}
 }
 body .duet-prompt #duet-control:not(.btn--filled),body .app-bar .duet-link.btn{background:var(--action-gold);border:1px solid var(--action-line);color:var(--ink)}
 body .duet-prompt #duet-control.btn--filled{background:var(--ink);color:white}
+
+/* Course settings overlay. The score and transport keep their original width. */
+#handSettings,#handSheet button{border:0;background:transparent;color:var(--ink);padding:0;min-height:44px;font:500 15px system-ui}
+#handSettings,#close146{width:44px;display:grid;place-items:center}
+#handSheet{position:fixed;inset:0 0 0 auto;width:min(78vw,360px);max-width:100%;height:100dvh;max-height:100dvh;margin:0;border:none;border-radius:22px 0 0 22px;padding:max(16px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(22px,env(safe-area-inset-bottom)) 22px;background:#faf7ef;color:var(--ink);overscroll-behavior:contain;box-shadow:-10px 0 36px #33271513;text-align:left}
+#handSheet::backdrop{background:#29281f47}
+body:has(#handSheet[open]){overflow:hidden}
+@media(prefers-reduced-motion:no-preference){
+ #handSheet[open]{animation:sheetIn146 .21s ease-out}
+ @keyframes sheetIn146{from{transform:translateX(100%)}to{transform:translateX(0)}}
+}
+#handSheet .sheetTop,#handSheet label{display:flex;align-items:center;justify-content:space-between}
+#handSheet .sheetTop{font-size:21px;margin-right:-10px}
+#handSheet svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round}
+#handSheet section{border-top:1px solid #e7e0d2;padding-top:19px;margin-top:18px}
+#handSheet h2{font-size:14px;color:#816842;letter-spacing:.05em;font-weight:600;margin:0 0 10px}
+#handSheet label{min-height:clamp(46px,6.4dvh,58px);font-size:16px;cursor:pointer}
+#handSheet input{margin:0;cursor:pointer}
+.layout146,#confirm146>div{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.layout146{background:#eee9de;border-radius:15px;padding:4px}
+#handSheet button{border-radius:12px}
+#handSheet button[aria-pressed=true]{background:#fff0c5;box-shadow:inset 0 0 0 1px #e8bd5a;font-weight:600}
+#handSheet #restart146,#handSheet #cancel146{background:#fffdfa;border:1px solid #e4ddcf}
+#handSheet #restart146:not([hidden]){display:flex;justify-content:center;align-items:center;gap:9px;width:100%;min-height:48px}
+#handSheet #yes146{background:#263332;color:#fff}
+#confirm146 p{font-size:15px;line-height:1.6;margin-bottom:14px}
+#handSheet :focus-visible,#handSettings:focus-visible{outline:2px solid #976315;outline-offset:2px}
+#handSheet button:active{filter:brightness(.94)}
+.book141 #music141.oneLine svg{aspect-ratio:480/190;height:auto;min-height:0;max-height:none;overflow:hidden}
+.leaf141:has(.oneLine){display:flex;flex-direction:column;justify-content:center;min-height:clamp(320px,50dvh,500px);padding-bottom:18px}
+.leaf141 .oneLine{margin:16px 0}
+#cue146{font-size:16px;font-weight:500;color:#614e2d;margin:0 auto 14px;line-height:1.6}
+.leaf141:has(.oneLine) #cue146{margin:0 auto}

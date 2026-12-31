@@ -5,6 +5,12 @@ import {renderFingerboard} from '../js/fingerboard.js';
 import {record} from './session.js';
 
 const keyFor=song=>'gsf:course:v1:'+song.id;
+function hasCompleted(song){
+  try{
+    const data=JSON.parse(localStorage.getItem(keyFor(song)));
+    return data?.completed===true||data?.position===song.notes.length;
+  }catch{return false;}
+}
 function progress(song){
   try{
     const n=JSON.parse(localStorage.getItem(keyFor(song)))?.position;
@@ -14,7 +20,7 @@ function progress(song){
 }
 
 // Format two measures per system. Keep the engraved score stationary as the cursor moves.
-function engrave(host,song,preview=false){
+function engrave(host,song,preview=false,lineMode=false){
   const V=globalThis.VexFlow;
   const renderer=new V.Renderer(host,V.Renderer.Backends.SVG);
   const height=preview?159:Math.ceil(song.bars.length/2)*190;
@@ -34,11 +40,11 @@ function engrave(host,song,preview=false){
   };
   const finger={stroke:'none',fill:'#302c26','font-family':'serif','text-anchor':'middle'};
   song.bars.slice(0,preview?2:undefined).forEach((bar,k)=>{
-    const y=(preview?20:43)+Math.floor(k/2)*190,split=k<2?268:257;
+    const y=(preview?20:43)+Math.floor(k/2)*190,split=k<2||lineMode?268:257;
     const stave=new V.Stave(k%2?split:4,y,k%2?472-split:split-4);
     if(k%2===0)stave.addClef('treble');
     else stave.setBegBarType(V.Barline.type.NONE);
-    if(!k)stave.addTimeSignature(song.meter);
+    if(!k||(lineMode&&k%2===0))stave.addTimeSignature(song.meter);
     if(k===song.bars.length-1)stave.setEndBarType(V.Barline.type.END);
     stave.setContext(ctx).draw();
     const notes=bar.map(f=>new V.StaveNote({keys:[f.pitch.vexKey],duration:'q',autoStem:true}));
@@ -54,7 +60,7 @@ function engrave(host,song,preview=false){
       const x=n.getAbsoluteX()+6,top=stave.getYForLine(0);
       const node=n.getSVGElement();
       node.dataset.beat=String(marks.length);
-      marks.push({node,x,top,bottom:n.getYs()[0]+12});
+      marks.push({node,x,top,row:Math.floor(k/2),bottom:n.getYs()[0]+12});
       add('text',{...finger,class:'rightHand',x,y:top-34,'font-style':'italic','font-size':22},bar[i].right);
       // Fit the digit between staff lines, beyond the note's ledger lines.
       const head=n.getYs()[0],line=Math.round((head-top)/5);
@@ -74,13 +80,18 @@ function engrave(host,song,preview=false){
   return (position,start=0)=>{
     marks.forEach(({node},i)=>node.classList.toggle('played',i>=start&&i<position));
     const current=marks[position];
+    if(lineMode){
+      const row=(current||marks.at(-1)).row;
+      svg.setAttribute('viewBox','0 '+row*190+' 480 190');
+      svg.setAttribute('aria-label',song.title+' · '+song.meter+' · 第 '+(row*2+1)+'–'+(row*2+2)+' 小节');
+    }
     cursor.style.display=current?'':'none';
     if(!current)return;
     cursor.setAttribute('x',current.x-13);
     cursor.setAttribute('height',Math.max(73,current.bottom-current.top+21));
     cursor.setAttribute('y',current.top-21);
     const r=cursor.getBoundingClientRect();
-    if(r.bottom>document.querySelector('.musicDock').getBoundingClientRect().top-15||r.top<50)
+    if(!document.querySelector('#handSheet[open]')&&(r.bottom>document.querySelector('.musicDock').getBoundingClientRect().top-15||r.top<50))
       cursor.scrollIntoView({block:'center'});
   };
 }
@@ -112,7 +123,7 @@ export function openBook(id,{toggle,stop,orientation}){
         const link=document.createElement('a');
         link.className='piece141';
         link.href='?song='+entry.id;
-        link.innerHTML='<div><b>'+entry.title+'</b><span>'+entry.subtitle+'</span></div><div class="excerpt141"></div><small>'+entry.meter+'　·　'+entry.bars.length+' 小节'+(position===total?'　·　已弹完':position?'　·　已弹 '+position+' / '+total+' 音':'')+'</small>';
+        link.innerHTML='<div><b>'+entry.title+'</b><span>'+entry.subtitle+'</span></div><div class="excerpt141"></div><small>'+entry.meter+'　·　'+entry.bars.length+' 小节'+(hasCompleted(entry)?'　·　已弹完':position?'　·　已弹 '+position+' / '+total+' 音':'')+'</small>';
         group.append(link);
         engrave(link.querySelector('.excerpt141'),entry,true);
       }
@@ -120,10 +131,11 @@ export function openBook(id,{toggle,stop,orientation}){
     return;
   }
   const notes=song.notes;
+  let completedBefore=hasCompleted(song);
   let position=progress(song),running=false,free=false,lastHit=0;
   let range=null,choosing=false,first=null,fullPosition=position,laps=0;
   const complete=()=>!range&&position===notes.length;
-  main.insertAdjacentHTML('beforeend',`<div class="leaf141"><h1>${song.title}</h1><p>${song.subtitle}</p><div id="music141"></div></div>
+  main.insertAdjacentHTML('beforeend',`<div class="leaf141"><h1>${song.title}</h1><p>${song.subtitle}</p><div id="music141"></div><div id="cue146" hidden></div></div>
     <div class="musicDock"><div role="status" id="message141"></div>
     <div class="scoreTools">
       <button id="loop144" aria-pressed="false">${controlIcon('repeat')}<span>循环</span></button>
@@ -139,15 +151,46 @@ export function openBook(id,{toggle,stop,orientation}){
     </div></div>
     <dialog id="board141"><strong></strong><div></div><button>返回曲谱</button></dialog>`);
   const by=id=>document.getElementById(id);
-  const score=by('music141'),draw=engrave(score,song);
-  const move=i=>draw(i,range?.start??0);
+  const score=by('music141'),cue=by('cue146');
+  let current=position,draw,lineMode,boxes;
+  const prefs={leftHand:true,rightHand:true,noteName:false,string:false,fret:false,follow:false};
+  const displayKey=k=>'gsf:course:display:'+k;
+  for(const key of Object.keys(prefs)){
+    try{
+      const value=localStorage.getItem(displayKey(key));
+      if(value==='on'||value==='off')prefs[key]=value==='on';
+    }catch{}
+  }
+  function move(i){
+    current=i;
+    // Selection and free reading always need the whole page.
+    const single=prefs.follow&&!choosing&&!free;
+    if(lineMode!==single){
+      lineMode=single;
+      score.replaceChildren();
+      score.classList.toggle('oneLine',single);
+      draw=engrave(score,song,false,single);
+      boxes=[...score.querySelectorAll('[data-bar]')];
+      mark(range?.a??first,range?.b??first);
+    }
+    score.classList.toggle('hide-leftHand',!prefs.leftHand);
+    score.classList.toggle('hide-rightHand',!prefs.rightHand);
+    const n=notes[i],parts=[];
+    if(n){
+      if(prefs.noteName)parts.push(n.pitch.name);
+      if(prefs.string)parts.push('第 '+n.string+' 弦');
+      if(prefs.fret)parts.push(n.fret?n.fret+' 品':'空弦');
+    }
+    cue.hidden=!parts.length;
+    cue.textContent=parts.join('　·　');
+    draw(i,range?.start??0);
+  }
   const run=by('run141'),hint=by('fingers141'),dialog=by('board141'),msg=by('message141');
   const count=document.createElement('span');
   count.className='count141';
   header.append(count);
   count.textContent=position+' / '+notes.length;
   const loop=by('loop144'),subtitle=main.querySelector('.leaf141 p');
-  const boxes=[...score.querySelectorAll('[data-bar]')];
   function mark(a,b){
     for(const box of boxes){
       const i=Number(box.dataset.bar);
@@ -163,7 +206,6 @@ export function openBook(id,{toggle,stop,orientation}){
     choosing=select;
     mark(null,null);
     score.classList.toggle('selectBars',select);
-    if(select)score.querySelector('[data-bar]').focus({preventScroll:true});
     loop.querySelector('span').textContent=select?'取消':'循环';
     loop.setAttribute('aria-pressed',String(select));
     for(const button of [demo,speed,run,hint])button.disabled=select;
@@ -171,6 +213,7 @@ export function openBook(id,{toggle,stop,orientation}){
     count.textContent=position+' / '+notes.length;
     paused();
     move(select?-1:position);
+    if(select)score.querySelector('[data-bar]').focus({preventScroll:true});
     if(select)msg.textContent='同一小节点两次，可单独循环';
   }
   loop.onclick=()=>selectBars(!range&&!choosing);
@@ -193,38 +236,87 @@ export function openBook(id,{toggle,stop,orientation}){
     position=range.start;
     update();paused();
   }
-  for(const box of boxes){
-    box.onclick=()=>pick(Number(box.dataset.bar));
-    box.onkeydown=e=>{
-      if(e.key==='Escape'){selectBars(false);loop.focus();return;}
-      if(e.key==='Enter'||e.key===' '){e.preventDefault();box.onclick();}
-    };
-  }
-  header.insertAdjacentHTML('beforeend',`<button id="handSettings" aria-label="指法设置">${controlIcon('settings')}</button>`);
-  main.insertAdjacentHTML('beforeend',`<dialog id="handSheet" aria-label="指法设置">
-    <form method="dialog"><button aria-label="关闭">×</button></form>
-    <label>左手指法<input type="checkbox" role="switch" value="leftHand"></label>
-    <label>右手指法<input type="checkbox" role="switch" value="rightHand"></label>
+  score.addEventListener('click',e=>{
+    if(e.target.hasAttribute('data-bar'))pick(Number(e.target.dataset.bar));
+  });
+  score.addEventListener('keydown',e=>{
+    if(!choosing)return;
+    if(e.key==='Escape'){selectBars(false);loop.focus();return;}
+    if(e.target.hasAttribute('data-bar')&&(e.key==='Enter'||e.key===' ')){
+      e.preventDefault();pick(Number(e.target.dataset.bar));
+    }
+  });
+
+  header.insertAdjacentHTML('beforeend',`<button id="handSettings" aria-label="曲谱设置" aria-haspopup="dialog">${controlIcon('settings')}</button>`);
+  const controls=[['leftHand','左手指法'],['rightHand','右手指法'],['noteName','音名'],['string','弦号'],['fret','品位']];
+  main.insertAdjacentHTML('beforeend',`<dialog id="handSheet" aria-labelledby="sheetTitle146">
+    <div class="sheetTop"><strong id="sheetTitle146">曲谱设置</strong>
+      <button id="close146" aria-label="关闭" autofocus><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg></button></div>
+    <section><h2>演奏辅助</h2>
+    ${controls.map(([k,label])=>`<label>${label}<input type="checkbox" role="switch" value="${k}" ${prefs[k]?'checked':''}></label>`).join('')}</section>
+    <section><h2>谱面显示</h2><div class="layout146" role="group" aria-label="谱面显示">
+      <button data-layout="page">整页</button><button data-layout="line">单行跟随</button>
+    </div></section>
+    <section><h2>曲谱工具</h2>
+      <button id="restart146">${controlIcon('refresh')}重新练习</button>
+      <div id="confirm146" hidden><p>从《${song.title}》开头重新练习？目前的练习位置将重置，已完成记录保留。</p>
+      <div><button id="cancel146">取消</button><button id="yes146">重新练习</button></div></div>
+    </section>
   </dialog>`);
-  const sheet=by('handSheet');
-  by('handSettings').onclick=()=>sheet.showModal();
-  sheet.onclick=e=>{if(e.target===sheet&&e.clientY<sheet.getBoundingClientRect().top)sheet.close();};
-  for(const input of sheet.querySelectorAll('input')){
-    const key='gsf:course:display:'+input.value;
-    const sync=()=>by('music141').classList.toggle('hide-'+input.value,!input.checked);
-    input.checked=true;
-    try{input.checked=localStorage.getItem(key)!=='off';}catch{}
-    sync();
-    input.onchange=()=>{
-      sync();
-      try{localStorage.setItem(key,input.checked?'on':'off');}catch{}
-    };
+  const sheet=by('handSheet'),confirmBox=by('confirm146'),restart=by('restart146');
+  function layout(){
+    for(const b of sheet.querySelectorAll('[data-layout]'))
+      b.setAttribute('aria-pressed',String((b.dataset.layout==='line')===prefs.follow));
   }
+  function change(key,on){
+    prefs[key]=on;
+    try{localStorage.setItem(displayKey(key),on?'on':'off');}catch{}
+    layout();move(current);
+  }
+  layout();
+  for(const input of sheet.querySelectorAll('input'))input.onchange=()=>change(input.value,input.checked);
+  for(const b of sheet.querySelectorAll('[data-layout]'))b.onclick=()=>change('follow',b.dataset.layout==='line');
+  function openSettings(){
+    if(closeAudio)demo.click();
+    stop();
+    confirmBox.hidden=true;restart.hidden=false;
+    sheet.showModal();sheet.scrollTop=0;
+    if(!history.state?.scoreSheet)history.pushState({scoreSheet:true},'',location.href);
+  }
+  function dismiss(){
+    sheet.close();
+    if(history.state?.scoreSheet)history.back();
+  }
+  by('handSettings').onclick=openSettings;
+  by('close146').onclick=dismiss;
+  sheet.oncancel=e=>{e.preventDefault();dismiss();};
+  sheet.onclick=e=>{if(e.target===sheet&&e.clientX<sheet.getBoundingClientRect().left)dismiss();};
+  window.addEventListener('popstate',()=>{
+    if(history.state?.scoreSheet){if(!sheet.open)openSettings();}
+    else if(sheet.open)sheet.close();
+  });
+  if(history.state?.scoreSheet)history.replaceState(null,'',location.href);
+  restart.onclick=()=>{
+    restart.hidden=true;confirmBox.hidden=false;by('cancel146').focus();
+  };
+  by('cancel146').onclick=()=>{
+    confirmBox.hidden=true;restart.hidden=false;restart.focus();
+  };
+  by('yes146').onclick=()=>{
+    dismiss();
+    free=false;loop.disabled=false;hint.disabled=false;
+    selectBars(false);
+    position=fullPosition=0;
+    update();paused();
+    if(!saved)msg.textContent='已从头开始 · 练习位置未保存';
+    window.scrollTo(0,0);
+  };
   let saved=true;
   function update(){
     count.textContent=range?'第 '+(laps+1)+' 遍':free?'自由看谱':position+' / '+notes.length;
     if(!free&&!range)try{
-      localStorage.setItem(keyFor(song),JSON.stringify({position}));
+      completedBefore ||= complete();
+      localStorage.setItem(keyFor(song),JSON.stringify(completedBefore?{position,completed:true}:{position}));
     }catch{saved=false;}
     move(free?-1:position);
   }
@@ -286,6 +378,7 @@ export function openBook(id,{toggle,stop,orientation}){
   document.addEventListener('visibilitychange',()=>{if(document.hidden)endDemo();});
   back.addEventListener('click',()=>endDemo());
   run.onclick=()=>{
+    if(free){location.reload();return;}
     if(showing)endDemo();
 
     if(complete()){
@@ -300,7 +393,6 @@ export function openBook(id,{toggle,stop,orientation}){
       count.textContent='自由看谱';
       msg.textContent='自由看谱 · 不开麦，不计分';
       hint.disabled=true;
-      run.onclick=()=>location.reload();
       run.querySelector('span').textContent='返回完成页';
       window.scrollTo(0,0);
       return;
