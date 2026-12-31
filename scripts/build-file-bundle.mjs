@@ -22,6 +22,7 @@ const ORDER = [
   'staff.js',
   'fingerboard.js',
   'audio.js',
+  'nylon.js', 'tones.js',
   'theme.js',
   'pwa.js',
   'paper.js',

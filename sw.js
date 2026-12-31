@@ -1,5 +1,5 @@
 /* 吉他五线谱闪卡 — 离线缓存。版本变化时更新 CACHE_NAME。 */
-const CACHE_NAME = 'guitar-staff-flashcards-v1.4.2-course';
+const CACHE_NAME = 'guitar-staff-flashcards-v1.4.3-course';
 const APP_SHELL = [
   './',
   './index.html',
@@ -32,6 +32,7 @@ const APP_SHELL = [
   './js/staff.js',
   './js/fingerboard.js',
   './js/audio.js',
+  './js/nylon.js', './js/tones.js',
   './js/theme.js',
   './js/pwa.js',
   './vendor/vexflow.js',

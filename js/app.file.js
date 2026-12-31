@@ -2557,6 +2557,148 @@ function stopAudio() {
   stopActive();
 }
 
+// ---------- js/nylon.js ----------
+// One traveling period per string. Plucked displacement converted to bridge force.
+function voice(note,sr,index=0,velocity=1,bright=1){
+ const f=440*2**((note.actualMidi-69)/12),period=sr/f,N=Math.floor(period),d=period-N
+ const thumb=note.right==='p', point=(thumb?.215:note.right==='i'?.158:.178)+.007*Math.sin(index*13.19)
+ const life=(thumb?3.25:2.05)*(note.fret?.94:1), gain=10**(-3/(life*f))
+ const y=new Float32Array(Math.ceil(sr*life)), z=new Float32Array(y.length+N+4)
+ const base=N+3, width=(thumb?2100:3250)*bright*Math.sqrt(velocity)
+ let seed=142+index*701,noise=0
+ for(let k=1;k*f<Math.min(11000,sr*.45);k++){
+   const level=Math.sin(Math.PI*k*point)/Math.sin(Math.PI*point)/k**1.24*Math.exp(-((k*f/width)**2))
+   for(let a=0;a<base;a++)z[a]+=level*Math.cos(2*Math.PI*k*(a-base)/period)
+ }
+ // Fractional period via cubic interpolation. Symmetric lowpass has zero phase.
+ const a=-d*(1-d)*(2-d)/6,b=(1+d)*(1-d)*(2-d)/2,c=(1+d)*d*(2-d)/2,e=-(1+d)*d*(1-d)/6
+ const loss=Math.min(.23,.065*(sr/48000)**2*(200/f)), h=1-2*loss
+ const taps=[loss*a,h*a+loss*b,h*b+loss*(a+c),h*c+loss*(b+e),h*e+loss*c,loss*e]
+ for(let i=0;i<y.length;i++){
+   const j=base+i-N
+   let v=0
+   for(let t=0;t<6;t++)v+=z[j+2-t]*taps[t]
+   z[base+i]=v*gain
+   const sec=i/sr
+   let scratch=0
+   if(sec<.035){
+     seed=(Math.imul(seed,1664525)+1013904223)>>>0
+     const last=noise
+     noise+=.28*(seed/2147483648-1-noise)
+     scratch=(noise-last)*.55*Math.exp(-sec/.005)
+   }
+   y[i]=(.111*velocity)*(v+scratch)*Math.min(1,sec/(thumb?.005:.003))*Math.min(1,(y.length-i)/(.025*sr))
+ }
+ return y
+}
+function body(x,sr){
+ const out=x.slice()
+ for(const [hz,q,mix] of [[101,6,.43],[191,8,.56],[367,9,.32],[525,7,.18],[970,5,.12]]){
+   const w=2*Math.PI*hz/sr,r=Math.sin(w)/(2*q),u=2*Math.cos(w)/(1+r),v=(1-r)/(1+r)
+   let a=0,b=0
+   for(let i=0;i<x.length;i++){
+     const y=r/(1+r)*(x[i]-(x[i-2]||0))+u*a-v*b
+     out[i]+=mix*y;b=a;a=y
+   }
+ }
+ return out
+}
+function perform(song,sr,bright=1){
+ const times=[0]
+ for(const n of song.notes)times.push(times.at(-1)+60*n.beats/song.bpm)
+ const dry=new Float32Array(Math.round((times.at(-1)+3.4)*sr))
+ song.notes.forEach((n,i)=>{
+   const x=voice(n,sr,i,(i%song.bars[0].length===0?1.06:.97)+.024*Math.sin(i*5),bright)
+   const at=Math.round(times[i]*sr),next=song.notes.findIndex((m,j)=>j>i&&m.string===n.string)
+   const end=next<0?x.length:Math.min(x.length,Math.round(times[next]*sr)-at)
+   for(let j=0;j<end;j++)dry[at+j]+=x[j]*Math.min(1,(end-j)/(.022*sr))
+ })
+ return body(dry,sr)
+}
+
+// ---------- js/tones.js ----------
+const toneKey='gsf:tone:v1';
+const toneBank=[{
+  id:'nylon',name:'古典吉他 · 尼龙弦',type:'物理建模',
+  render:perform,
+  // Whole-take gain matched to the approved 48 kHz auditions.
+  gain:song=>10**((song.id==='bell'?6.12:5.20)/20)
+}];
+function applyTone(id){
+  const tone=toneBank.find(entry=>entry.id===id)||toneBank[0];
+  try{localStorage.setItem(toneKey,tone.id);}catch{}
+  return tone;
+}
+function currentTone(){
+  let id;
+  try{id=localStorage.getItem(toneKey);}catch{}
+  return toneBank.find(entry=>entry.id===id)||applyTone();
+}
+
+let activeTone=null;
+function stopTone(){
+  activeTone?.();
+}
+function playTone(song,speed,from,highlight,finish,tone=currentTone()){
+  stopTone();
+  const ctx=new (window.AudioContext||window.webkitAudioContext)();
+  let source,frame,closed=false;
+  function close(){
+    if(closed)return;
+    closed=true;
+    activeTone=null;
+    cancelAnimationFrame(frame);
+    if(source){
+      source.onended=null;
+      try{source.stop();}catch{}
+      source.disconnect();
+    }
+    ctx.close().catch(()=>{});
+  }
+  activeTone=close;
+  function done(error=false){
+    if(closed)return;
+    close();
+    finish(error);
+  }
+  try{
+    const ready=ctx.resume();
+    const bpm=song.bpm*speed,rate=48000,starts=[0];
+    for(const n of song.notes)starts.push(starts.at(-1)+60*n.beats/bpm);
+    const samples=tone.render({...song,bpm},rate);
+    // Preserve the original beat index on resume, without replaying earlier notes.
+    let length=samples.length;
+    const minimum=Math.ceil(starts.at(-1)*rate);
+    while(length>minimum&&Math.abs(samples[length-1])<1e-7)length--;
+    const buffer=ctx.createBuffer(1,length,rate);
+    buffer.copyToChannel(samples,0);
+    const gain=ctx.createGain();
+    gain.gain.value=tone.gain(song);
+    source=ctx.createBufferSource();
+    source.buffer=buffer;
+    source.connect(gain).connect(ctx.destination);
+    source.onended=()=>done();
+    ready.then(()=>{
+      if(closed)return;
+      const origin=ctx.currentTime+.045;
+      let index=from-1;
+      if(from){
+        gain.gain.setValueAtTime(0,origin);
+        gain.gain.linearRampToValueAtTime(tone.gain(song),origin+.003);
+      }
+      source.start(origin,starts[from]);
+      function tick(){
+        if(closed)return;
+        const time=ctx.currentTime-origin+starts[from];
+        while(index+1<song.notes.length&&time>=starts[index+1])highlight(++index);
+        frame=requestAnimationFrame(tick);
+      }
+      tick();
+    }).catch(()=>done(true));
+  }catch(error){close();throw error;}
+  return close;
+}
+
 // ---------- js/theme.js ----------
 /**
  * theme.js — 可配置主色的 Material 浅色主题。
@@ -2919,7 +3061,7 @@ const ICONS = {
   share: '<path d="M6 10L18 4V7L8 12L18 17V20L6 14Z"/><circle cx="6" cy="12" r="4"/><circle cx="18" cy="5" r="3.5"/><circle cx="18" cy="19" r="3.5"/>',
 };
 
-const APP_VERSION = '1.4.2';
+const APP_VERSION = '1.4.3';
 const SHARE_SITE_URL = 'https://guitar-staff-flashcards.pages.dev/';
 
 /* ---------- 状态 ---------- */
@@ -3512,7 +3654,47 @@ function renderPhoneSection() {
     </section>`;
 }
 
+function bindToneBank(){
+  const panel=$('#tone-bank');
+  const stop=()=>{
+    stopTone();
+    for(const b of panel.querySelectorAll('[data-listen]'))b.textContent='试听';
+  };
+  panel.addEventListener('toggle',()=>{if(!panel.open)stop();});
+  for(const button of panel.querySelectorAll('[data-listen]')){
+    button.onclick=()=>{
+      const halt=button.textContent==='停止';
+      stop();
+      if(halt)return;
+      const notes=[[5,3,'p'],[3,0,'i'],[1,0,'m'],[1,3,'i']].map(([string,fret,right])=>({
+        ...makeNote(string,fret),right,beats:1
+      }));
+      button.textContent='停止';
+      const reset=error=>{button.textContent=error?'重试':'试听';};
+      try{
+        playTone({notes,bars:[notes],bpm:96},1,0,()=>{},reset,
+          toneBank.find(t=>t.id===button.dataset.listen));
+      }catch{reset(true);}
+    };
+  }
+  for(const button of panel.querySelectorAll('[data-apply]')){
+    button.onclick=()=>{
+      stop();
+      applyTone(button.dataset.apply);
+      render({preserveScroll:true});
+    };
+  }
+}
+window.addEventListener('pagehide',stopTone);
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){
+    stopTone();
+    for(const b of document.querySelectorAll('[data-listen]'))b.textContent='试听';
+  }
+});
+
 function renderSettings() {
+  const tone=currentTone();
   const settings = state.settings;
   renderAppBar({ title: '设置', back: true });
 
@@ -3582,6 +3764,13 @@ function renderSettings() {
           ${option('stringHint', 'never', '从不显示', '隐藏')}
         </div>
       </section>
+      </details>
+      ${group('tone-bank','音色库',tone.name)}
+        <section class="settings-section">
+          ${toneBank.map(t=>`<div class="tone-row"><div><strong>${t.name}</strong><small>${t.type}${tone.id===t.id?' · 已应用':''}</small></div>
+          <button class="ink" data-listen="${t.id}">试听</button>
+          ${tone.id===t.id?'':`<button class="ink" data-apply="${t.id}">应用</button>`}</div>`).join('')}
+        </section>
       </details>
       ${group('visual','指板与显示',[settings.boardOrientation==='vertical'?'竖向':'横向',mode[settings.display]||'音名和唱名',settings.accidentalStyle==='sharp'?'升号':'降号',palette].join(' · '))}
       <section class="settings-section orientation">
@@ -3708,6 +3897,7 @@ function renderSettings() {
       <label for="teachLevel">指定关卡</label><select id="teachLevel" aria-label="关卡"></select><p>学生打开链接即可进入指定关卡。未解锁的关卡仅供临时练习，不改变进度。</p><button class="ink" id="teachCopy">复制作业链接</button></section></details>
       <small>古典吉他识谱 · 版本 ${APP_VERSION}</small>
     </div>`;
+  bindToneBank();
   teacherTools();
   for (const item of view.querySelectorAll('details')) {
     item.ontoggle = () => {
@@ -4403,6 +4593,7 @@ function shareToX() {
 /* ---------- 渲染入口 ---------- */
 
 function render({ scrollToTop = false, preserveScroll = false, focusView = false } = {}) {
+  stopTone();
   const previousScroll = window.scrollY;
   const route = parseRoute();
   if (route.name!=='mistakes') state.mistakeFilter=0;

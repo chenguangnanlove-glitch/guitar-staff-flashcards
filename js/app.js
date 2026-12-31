@@ -1,3 +1,4 @@
+import {toneBank,currentTone,applyTone,playTone,stopTone} from './tones.js';
 import {routes,streak,duetRule,receipt,duetLesson,tapDistance} from './paper.js';
 import { DUET_KEYS, duetPool, duetPositions, duetDeck, playingPairs } from './classical.js';
 import { DuetSession, recordDuet } from './classical-session.js';
@@ -94,7 +95,7 @@ const ICONS = {
   share: '<path d="M6 10L18 4V7L8 12L18 17V20L6 14Z"/><circle cx="6" cy="12" r="4"/><circle cx="18" cy="5" r="3.5"/><circle cx="18" cy="19" r="3.5"/>',
 };
 
-const APP_VERSION = '1.4.2';
+const APP_VERSION = '1.4.3';
 const SHARE_SITE_URL = 'https://guitar-staff-flashcards.pages.dev/';
 
 /* ---------- 状态 ---------- */
@@ -687,7 +688,47 @@ function renderPhoneSection() {
     </section>`;
 }
 
+function bindToneBank(){
+  const panel=$('#tone-bank');
+  const stop=()=>{
+    stopTone();
+    for(const b of panel.querySelectorAll('[data-listen]'))b.textContent='试听';
+  };
+  panel.addEventListener('toggle',()=>{if(!panel.open)stop();});
+  for(const button of panel.querySelectorAll('[data-listen]')){
+    button.onclick=()=>{
+      const halt=button.textContent==='停止';
+      stop();
+      if(halt)return;
+      const notes=[[5,3,'p'],[3,0,'i'],[1,0,'m'],[1,3,'i']].map(([string,fret,right])=>({
+        ...makeNote(string,fret),right,beats:1
+      }));
+      button.textContent='停止';
+      const reset=error=>{button.textContent=error?'重试':'试听';};
+      try{
+        playTone({notes,bars:[notes],bpm:96},1,0,()=>{},reset,
+          toneBank.find(t=>t.id===button.dataset.listen));
+      }catch{reset(true);}
+    };
+  }
+  for(const button of panel.querySelectorAll('[data-apply]')){
+    button.onclick=()=>{
+      stop();
+      applyTone(button.dataset.apply);
+      render({preserveScroll:true});
+    };
+  }
+}
+window.addEventListener('pagehide',stopTone);
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){
+    stopTone();
+    for(const b of document.querySelectorAll('[data-listen]'))b.textContent='试听';
+  }
+});
+
 function renderSettings() {
+  const tone=currentTone();
   const settings = state.settings;
   renderAppBar({ title: '设置', back: true });
 
@@ -757,6 +798,13 @@ function renderSettings() {
           ${option('stringHint', 'never', '从不显示', '隐藏')}
         </div>
       </section>
+      </details>
+      ${group('tone-bank','音色库',tone.name)}
+        <section class="settings-section">
+          ${toneBank.map(t=>`<div class="tone-row"><div><strong>${t.name}</strong><small>${t.type}${tone.id===t.id?' · 已应用':''}</small></div>
+          <button class="ink" data-listen="${t.id}">试听</button>
+          ${tone.id===t.id?'':`<button class="ink" data-apply="${t.id}">应用</button>`}</div>`).join('')}
+        </section>
       </details>
       ${group('visual','指板与显示',[settings.boardOrientation==='vertical'?'竖向':'横向',mode[settings.display]||'音名和唱名',settings.accidentalStyle==='sharp'?'升号':'降号',palette].join(' · '))}
       <section class="settings-section orientation">
@@ -883,6 +931,7 @@ function renderSettings() {
       <label for="teachLevel">指定关卡</label><select id="teachLevel" aria-label="关卡"></select><p>学生打开链接即可进入指定关卡。未解锁的关卡仅供临时练习，不改变进度。</p><button class="ink" id="teachCopy">复制作业链接</button></section></details>
       <small>古典吉他识谱 · 版本 ${APP_VERSION}</small>
     </div>`;
+  bindToneBank();
   teacherTools();
   for (const item of view.querySelectorAll('details')) {
     item.ontoggle = () => {
@@ -1578,6 +1627,7 @@ function shareToX() {
 /* ---------- 渲染入口 ---------- */
 
 function render({ scrollToTop = false, preserveScroll = false, focusView = false } = {}) {
+  stopTone();
   const previousScroll = window.scrollY;
   const route = parseRoute();
   if (route.name!=='mistakes') state.mistakeFilter=0;

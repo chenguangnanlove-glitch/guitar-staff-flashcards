@@ -306,3 +306,8 @@ body.book141 main details.songChapter{background:transparent!important;border:0;
 .songChapter summary::-webkit-details-marker{display:none}
 .songChapter summary svg{order:1}
 .songChapter[open] summary svg{transform:rotate(180deg)}
+#tone-bank .tone-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#tone-bank .tone-row div{flex:1;min-width:142px}
+#tone-bank .tone-row small{display:block;color:#716a5d;margin-top:5px}
+#tone-bank .tone-row button{width:auto;min-height:44px;padding:0 18px;border-radius:14px}
+#tone-bank[open] summary small{display:none}
