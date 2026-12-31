@@ -3357,8 +3357,8 @@ function launch(c,play,task=false,gesture=false){
   if(play){
     const param=c.key?'duet='+c.id[0]:'level='+c.id;
     const next=new URL('./listen/?'+param+(task?'&task=1':roundUnlimited?'&round=infinite':'&round=10'),location.href);
-    // One navigation only. An ordinary link (including a shared task) cannot opt in.
-    if(gesture)try{
+    // Only the task start screen already shows the microphone notice.
+    if(task && gesture)try{
       const token=crypto.randomUUID();
       sessionStorage.setItem('gsf:mic-intent',JSON.stringify({token,query:next.search,at:Date.now()}));
       next.hash=token;
@@ -3387,7 +3387,6 @@ function renderHome(notice=""){
       <div class="amount">练习题量<div class="switch140" role="group" aria-label="练习题量"><button aria-pressed="${!unlimited}">10 题</button><button aria-pressed="${unlimited}">无限</button></div></div>
       <div id="sample"></div>${c.rule?'<small>'+icon('lock')+' '+c.rule+'</small>':''}
     </article>
-    ${play&&!c.rule?'<small class="privacy">开始时开麦 · 声音仅在本机分析，不上传、不保存</small>':''}
     <button class="ink" id="go"  ${c.rule?'disabled':''}>${c.rule?'尚未解锁':'开始练习'}</button>
     <div class="tools"><button data-action="navigate" data-route="#/mistakes">${icon('notebook')}${count?`<b class="badge">${count}</b>`:''}<small>错题本</small></button>
     <button id="today">${icon('goal')}<small>今日 ${daily.count}/${state.settings.dailyGoal}</small></button>

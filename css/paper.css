@@ -197,8 +197,6 @@ body .goal-options .btn[aria-pressed=false]{background:white;color:var(--ink);bo
 .desk #typePick b{color:var(--ink);font-size:16px}
 #typePick svg{width:16px;height:16px;transform:rotate(-90deg)}
 .desk:has(#typePick) article{margin-block:clamp(0px,5dvh - 32px,18px);padding-top:7px}
-.desk .privacy{text-align:center;margin:0;font-size:clamp(11px,3.2vw,14px);line-height:1.5}
-.desk:has(.privacy){row-gap:clamp(9px,1.5svh,16px)}
 #sheetItems>button{width:100%;text-align:left;margin-top:8px;min-height:50px}
 #sheetItems>button[aria-pressed=true]{background:#fff0c5;border-color:#e7bc55}
 #sheetItems>button[data-type]{display:flex;align-items:center;justify-content:space-between}
@@ -257,3 +255,4 @@ body.paper .feedback:has(.wrong),body.paper .feedback:has(.pitch){color:#a45226}
 body.paper #play:has(.playingRange)~#controls #actions{margin-top:clamp(16px,12svh - 52px,66px)}
 body.paper #play:has(.playingRange) #staff{margin-top:clamp(14px,6svh - 14px,40px)}
 @media(max-width:355px){.range140{font-size:16px}.range140 span{font-size:12px}}
+body.paper #tip:not([hidden])+#actions{margin-top:10px}
