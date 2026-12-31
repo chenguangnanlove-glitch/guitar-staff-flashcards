@@ -91,7 +91,7 @@ test('到期和从未练过的音优先，未到期的只在不够时补充', ()
 
 test('同一张题最多重做 2 次，之后记入仍未掌握', () => {
   const session = new QuizSession(LEVEL_BY_ID['p1-upper'], {
-    settings: SETTINGS,
+    settings: {...SETTINGS,answerMode:'name'},
     progress: createProgress(),
     rng: mulberry32(11),
   });
@@ -122,7 +122,7 @@ test('同一张题最多重做 2 次，之后记入仍未掌握', () => {
 
 test('答错后 3–5 题再出现，正确率按第一次作答计算', () => {
   const session = new QuizSession(LEVEL_BY_ID['p1-mixed'], {
-    settings: SETTINGS,
+    settings: {...SETTINGS,answerMode:'name'},
     progress: createProgress(),
     rng: mulberry32(7),
   });
@@ -157,7 +157,7 @@ test('答错后 3–5 题再出现，正确率按第一次作答计算', () => {
 
 test('全部答对时正确率为 100%', () => {
   const session = new QuizSession(LEVEL_BY_ID['p1-upper'], {
-    settings: SETTINGS,
+    settings: {...SETTINGS,answerMode:'name'},
     progress: createProgress(),
     rng: mulberry32(99),
   });
@@ -196,4 +196,16 @@ test('弦号提示的自动/总是/从不规则', () => {
   assert.equal(resolveStringHint(0, 'auto'), false);
   assert.equal(resolveStringHint(0.5, 'auto', () => 0.1), true);
   assert.equal(resolveStringHint(0.5, 'auto', () => 0.9), false);
+});
+
+test('序列按目标计数，八音范围补到十题，无限模式持续供题',()=>{
+  for(const infinite of [false,true]){
+    const q=new QuizSession(LEVEL_BY_ID['p1-upper'],{settings:{...DEFAULT_SETTINGS,answerMode:'fretboard'},progress:createProgress(),sequence:true,infinite});
+    for(let i=0;i<(infinite?33:10);i++){
+      assert.ok(q.queue.length>=Math.min(3,infinite?3:10-i));
+      assert.ok(q.answer(q.current.note).correct);
+    }
+    assert.equal(q.groupComplete,!infinite);
+    assert.equal(q.firstAttempts,infinite?33:10);
+  }
 });

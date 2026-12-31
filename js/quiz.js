@@ -209,6 +209,8 @@ export class QuizSession {
     pool = null,
     now = Date.now(),
     focus = false,
+    sequence = false,
+    infinite = false,
   }) {
     this.level = level;
     this.settings = settings;
@@ -216,7 +218,16 @@ export class QuizSession {
     this.focus = focus;
     const deck = createDeck(level, { settings, progress, rng, now, pool });
     this.queue = deck.cards;
-    this.total = deck.total;
+    this.infinite = infinite;
+    this.recent = [];
+    this.refill = () => {
+      const next = createDeck(level, {settings,progress,rng,pool}).cards;
+      if(next.length>1 && next[0].pitchKey===this.queue.at(-1)?.pitchKey)next.push(next.shift());
+      this.queue.push(...next.slice(0, infinite ? next.length : GROUP_TARGET_SIZE-this.queue.length));
+    };
+    // Keep the original draw without replacement. Only start a second bag after exhaustion.
+    if(sequence && deck.total && !infinite && deck.total<GROUP_TARGET_SIZE)this.refill();
+    this.total = this.queue.length;
     this.dueCount = deck.dueCount;
     this.hinted = 0;
     this.viewed = 0;
@@ -318,6 +329,8 @@ export class QuizSession {
       this.queue.splice(insertAt, 0, card);
     }
 
+    if(this.infinite && this.queue.length<3)this.refill();
+    if(this.infinite)this.total=this.firstAttempts+this.queue.length;
     this.groupComplete = this.queue.length === 0;
     this.currentStartedAt = null;
     this.lastOutcome = {

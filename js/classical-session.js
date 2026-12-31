@@ -56,11 +56,14 @@ export function recordDuet(data, session) {
   row.misses+=Number(!outcome.clean);
   row.streak=outcome.clean?row.streak+1:0;
   row.pending=row.misses>0 && row.streak<2;
-  if(!session.review && session.index===9) {
+  // Score each independent ten-target batch once. Never pass on a partial batch.
+  if(session.index%10===0)session.batchScore=0;
+  if(outcome.clean)session.batchScore++;
+  if(!session.review && session.index%10===9) {
     const key=data.keys[current.key.id] ||= {groups:0,best:0};
     key.groups++;
-    key.last=session.score;
-    key.best=Math.max(key.best,session.score);
+    key.last=session.batchScore;
+    key.best=Math.max(key.best,session.batchScore);
     key.passed=key.best>=8;
   }
   return true;

@@ -185,3 +185,47 @@ export function staffAriaDescription(pitch, { showString = false, stringNumber =
   }
   return '五线谱上的一个音符';
 }
+
+// A slot is one target, regardless of the number of simultaneous pitches.
+export function drawSequence(host,slots,current=0,label='依次练习高亮位置'){
+  const vf=requireVexFlow();
+  host.replaceChildren();
+  const renderer=new vf.Renderer(host,vf.Renderer.Backends.SVG);
+  renderer.resize(252,158);
+  const ctx=renderer.getContext(),svg=host.querySelector('svg');
+  svg.setAttribute('viewBox','0 0 252 158');
+  svg.setAttribute('role','img');
+  svg.setAttribute('aria-label',label);
+  svg.style.cssText='display:block;width:100%;height:auto';
+  const stave=new vf.Stave(5,15,242).addClef('treble');
+  stave.setBegBarType(vf.Barline.type.NONE);
+  stave.setEndBarType(vf.Barline.type.NONE);
+  stave.setContext(ctx).draw();
+  const previous=new Map();
+  slots.forEach(({note,status,stringHint},i)=>{
+    const pitches=note.low?[note.low.pitch,note.high.pitch]:[note.pitch];
+    const glyph=new vf.StaveNote({keys:pitches.map(p=>p.vexKey),duration:'q',autoStem:true,clef:'treble'});
+    let altered=false;
+    pitches.forEach((p,k)=>{
+      const sign=p.accidental||(previous.get(p.diatonicStep)?'n':'');
+      previous.set(p.diatonicStep,p.accidental);
+      if(sign){glyph.addModifier(new vf.Accidental(sign),k);altered=true;}
+    });
+    const color=({correct:'#488568',wrong:'#bf693d',past:'#928e85'})[status]||
+      (i===current?'#263332':'#928e85');
+    glyph.setStyle({fillStyle:color,strokeStyle:color});
+    stave.setNoteStartX(65+60*i-(altered?14:0));
+    const g=ctx.openGroup('sequence');
+    g.dataset.slot=String(i);
+    g.dataset.status=status||(i===current?'current':'pending');
+    vf.Formatter.FormatAndDraw(ctx,stave,[glyph]);
+    ctx.closeGroup();
+    if(i===current){
+      const band=document.createElementNS(svg.namespaceURI,'rect');
+      const attrs={x:glyph.getAbsoluteX()-12,y:12,width:36,height:132,rx:10,fill:'#fff0c5',stroke:'none'};
+      for(const [k,v] of Object.entries(attrs))band.setAttribute(k,v);
+      svg.prepend(band);
+      if(stringHint)createBadge(svg,glyph.getAbsoluteX()+6,143,stringHint,'neutral');
+    }
+  });
+}

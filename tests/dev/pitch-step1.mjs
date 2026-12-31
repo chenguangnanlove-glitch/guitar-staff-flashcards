@@ -57,3 +57,7 @@ const one=pluck(196);
 assert.equal(run(48000,one,2,true).results.length,1);
 assert.equal(run(48000,t=>t<.65?one(t):t<1?0:one(t-1),2).results.length,2);
 console.log('PASS pitch boundaries, incorrect notes, octave, same pitch, silence, noise burst, glide, tail, re-pluck');
+const gentle=pluck(196,.0006);
+assert.equal(run(48000,t=>t<.5?gentle(t):t<.68?0:gentle(t-.68),1.5).results.length,2);
+assert.equal(run(48000,t=>one(t)+(t>.8?one(t-.8):0),1.5).results.length,2);
+console.log('PASS soft repeated pluck and new onset over residual vibration');

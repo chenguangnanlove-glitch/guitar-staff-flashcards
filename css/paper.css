@@ -210,3 +210,50 @@ body .goal-options .btn[aria-pressed=false]{background:white;color:var(--ink);bo
 body.paper #tip:not([hidden]){display:block;text-align:center;font-size:13px}
 body.paper #secondary:not(:has(button:not([hidden]))){display:none}
 body.paper #actions #toggle[aria-pressed=false] svg{display:block}
+
+/* Shared range and independent practice modes */
+.desk:has(.unified){gap:clamp(12px,2svh,21px)}
+.desk:has(#typePick) .unified{margin-block:clamp(2px,2svh - 12px,12px);padding:16px}
+.unified>.line131 strong{font-size:clamp(18px,5.4vw,22px)}
+.desk .unified #typePick,.desk .switch140 button[aria-pressed=true],.desk #sheetItems button[aria-pressed=true],.desk #all svg{
+ background:#fff0c5;color:#263332;box-shadow:inset 0 0 0 1px #e8bd5a;border:none
+}
+.desk .unified #typePick{gap:3px;padding:0 11px;border-radius:14px}
+.unified #all{margin-top:10px}
+.switch140{background:#efebe1;border-radius:16px;padding:4px;display:flex;gap:4px}
+.unified>.switch140{margin-top:18px}
+.desk .switch140 button{flex:1;font-size:17px;background:none;min-height:42px;padding:0 3px;border:0;box-shadow:none;color:#665f54;border-radius:13px;font-weight:500}
+.desk .switch140 button[aria-pressed=true]{font-weight:700}
+.amount{display:flex;justify-content:space-between;align-items:center;color:#665f54;font-size:15px;margin:14px 0 0}
+.amount .switch140{width:46%}
+.desk .amount button{min-height:34px;font-size:15px}
+.desk .unified #sample{margin:8px 0 0}
+.desk .unified #sample svg{max-height:clamp(165px,30svh,294px)}
+#quiz-staff svg,#duet-staff svg{max-height:31svh}
+.quiz-screen .fb-hit:not(:focus-visible):not(:active){fill:transparent}
+.end140{display:block;margin:6px auto;padding:10px 22px;color:var(--ink);background:none;border:0;font-size:16px}
+@media(max-width:355px),(max-height:740px){
+ .desk:has(#typePick) .unified{padding:10px}
+ .desk .unified #typePick{padding:0 7px;font-size:13px}
+ .desk .switch140 button{font-size:15px}
+ .amount,.unified>.switch140{margin-top:9px}
+}
+#staff [data-status=correct] :is(text,path){fill:#488568;stroke:#488568}
+body.paper #suggest,.quiz-page .quiz-reveal{background:#fff0c5;color:#263332;border:1px solid #e8bd5a}
+body.paper #mic:not(.grey){background:#fff0c5;color:#263332}
+body.paper .progress[hidden]{display:none}
+.range140{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:18px;margin-bottom:-10px}
+.range140 span{font-size:13px;color:#675f51;white-space:nowrap}
+.quiz-screen:not(:has(.feedback)){gap:clamp(10px,2.25svh,20px)}
+.quiz-screen:not(:has(.feedback)) .staff-card{padding-block:5px}
+.quiz-progress:has(.progress-track:empty){display:none}
+.quiz-screen .fb-hit:not(:focus-visible){fill:transparent}
+body.paper .playingRange{font-size:20px}
+body.paper article:has(.playingRange){gap:10px}
+body.paper article:has(.playingRange) :is(#counter span,#rangeLabel){font-size:16px;color:#655e55}
+body.paper #rangeLabel:before{color:#488568}
+body.paper #staff [data-status=correct] path{stroke-width:1.1}
+body.paper .feedback:has(.wrong),body.paper .feedback:has(.pitch){color:#a45226}
+body.paper #play:has(.playingRange)~#controls #actions{margin-top:clamp(16px,12svh - 52px,66px)}
+body.paper #play:has(.playingRange) #staff{margin-top:clamp(14px,6svh - 14px,40px)}
+@media(max-width:355px){.range140{font-size:16px}.range140 span{font-size:12px}}
