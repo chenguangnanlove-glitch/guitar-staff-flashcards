@@ -2299,7 +2299,7 @@ async function boot() {
   setupInstallPrompt((prompt) => {
     state.installPrompt = prompt;
     state.installed = !prompt;
-    if (state.route?.name === 'settings' && !$('#app').hidden) renderPreserveScroll();
+    if (state.route?.name === 'settings' && !$('#app').hidden && !$('#tone-bank[open]')) renderPreserveScroll();
   });
 
   document.addEventListener('click', onClick);
@@ -2345,7 +2345,7 @@ async function boot() {
     },
     onReady: () => {
       // 首次打开时缓存可能晚于首屏完成；如果用户正停在设置页，刷新离线状态文案。
-      if (state.route.name === 'settings' && !$('#teacher[open]')) renderPreserveScroll();
+      if (state.route.name === 'settings' && !$('#teacher[open], #tone-bank[open]')) renderPreserveScroll();
     },
   });
 }
