@@ -49,12 +49,12 @@ function engrave(host,song,preview=false){
       const node=n.getSVGElement();
       node.dataset.beat=String(marks.length);
       marks.push({node,x,top,bottom:n.getYs()[0]+12});
-      add('text',{...finger,x,y:top-34,'font-style':'italic','font-size':22},bar[i].right);
+      add('text',{...finger,class:'rightHand',x,y:top-34,'font-style':'italic','font-size':22},bar[i].right);
       // Fit the digit between staff lines, beyond the note's ledger lines.
       const head=n.getYs()[0],line=Math.round((head-top)/5);
       const inside=line>=0&&line<=9;
       const center=inside&&line%2===0?head+(line<4?-5:5):head;
-      add('text',{...finger,x:x-(line>9?17:14),y:center+4,
+      add('text',{...finger,class:'leftHand',x:x-(line>9?17:14),y:center+4,
         'font-size':inside?12:14,'font-weight':600},bar[i].left);
     });
   });
@@ -93,15 +93,23 @@ export function openBook(id,{toggle,stop,orientation}){
   document.getElementById('mic').hidden=true;
   document.getElementById('controls').hidden=true;
   if(!song){
-    main.insertAdjacentHTML('beforeend','<h2 class="chapter141">初级练习曲</h2>');
-    for(const entry of book){
-      const position=progress(entry),total=entry.notes.length;
-      const link=document.createElement('a');
-      link.className='piece141';
-      link.href='?song='+entry.id;
-      link.innerHTML='<div><b>'+entry.title+'</b><span>'+entry.subtitle+'</span></div><div class="excerpt141"></div><small>'+entry.meter+'　·　'+entry.bars.length+' 小节'+(position===total?'　·　已弹完':position?'　·　已弹 '+position+' / '+total+' 音':'')+'</small>';
-      main.append(link);
-      engrave(link.querySelector('.excerpt141'),entry,true);
+    const chapters=[{title:'初级练习曲',pieces:book}];
+    for(const chapter of chapters){
+      if(!chapter.pieces.length)continue;
+      const group=document.createElement('details');
+      group.open=true;
+      group.className='songChapter';
+      group.innerHTML='<summary class="chapter141">'+chapter.title+'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>';
+      main.append(group);
+      for(const entry of chapter.pieces){
+        const position=progress(entry),total=entry.notes.length;
+        const link=document.createElement('a');
+        link.className='piece141';
+        link.href='?song='+entry.id;
+        link.innerHTML='<div><b>'+entry.title+'</b><span>'+entry.subtitle+'</span></div><div class="excerpt141"></div><small>'+entry.meter+'　·　'+entry.bars.length+' 小节'+(position===total?'　·　已弹完':position?'　·　已弹 '+position+' / '+total+' 音':'')+'</small>';
+        group.append(link);
+        engrave(link.querySelector('.excerpt141'),entry,true);
+      }
     }
     return;
   }
@@ -120,6 +128,26 @@ export function openBook(id,{toggle,stop,orientation}){
   const count=document.createElement('span');
   count.className='count141';
   header.append(count);
+  header.insertAdjacentHTML('beforeend','<button id="handSettings" aria-label="指法设置"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M9 2H15L16 5L19 5L22 10L20 12L22 14L19 19L16 19L15 22H9L8 19L5 19L2 14L4 12L2 10L5 5L8 5ZM16 12a4 4 0 1 1-8 0a4 4 0 1 1 8 0"/></svg></button>');
+  main.insertAdjacentHTML('beforeend',`<dialog id="handSheet" aria-label="指法设置">
+    <form method="dialog"><button aria-label="关闭">×</button></form>
+    <label>左手指法<input type="checkbox" role="switch" value="leftHand"></label>
+    <label>右手指法<input type="checkbox" role="switch" value="rightHand"></label>
+  </dialog>`);
+  const sheet=by('handSheet');
+  by('handSettings').onclick=()=>sheet.showModal();
+  sheet.onclick=e=>{if(e.target===sheet&&e.clientY<sheet.getBoundingClientRect().top)sheet.close();};
+  for(const input of sheet.querySelectorAll('input')){
+    const key='gsf:course:display:'+input.value;
+    const sync=()=>by('music141').classList.toggle('hide-'+input.value,!input.checked);
+    input.checked=true;
+    try{input.checked=localStorage.getItem(key)!=='off';}catch{}
+    sync();
+    input.onchange=()=>{
+      sync();
+      try{localStorage.setItem(key,input.checked?'on':'off');}catch{}
+    };
+  }
   let saved=true;
   function update(){
     count.textContent=free?'自由看谱':position+' / '+notes.length;
