@@ -50,7 +50,12 @@ function engrave(host,song,preview=false){
       node.dataset.beat=String(marks.length);
       marks.push({node,x,top,bottom:n.getYs()[0]+12});
       add('text',{...finger,x,y:top-34,'font-style':'italic','font-size':22},bar[i].right);
-      add('text',{...finger,x:x-15,y:top-13,'font-size':17},bar[i].left);
+      // Fit the digit between staff lines, beyond the note's ledger lines.
+      const head=n.getYs()[0],line=Math.round((head-top)/5);
+      const inside=line>=0&&line<=9;
+      const center=inside&&line%2===0?head+(line<4?-5:5):head;
+      add('text',{...finger,x:x-(line>9?17:14),y:center+4,
+        'font-size':inside?12:14,'font-weight':600},bar[i].left);
     });
   });
   svg.querySelectorAll('path').forEach(p=>{
