@@ -99,7 +99,7 @@ export function openBook(id,{toggle,stop,orientation}){
       const group=document.createElement('details');
       group.open=true;
       group.className='songChapter';
-      group.innerHTML='<summary class="chapter141">'+chapter.title+'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>';
+      group.innerHTML='<summary class="chapter141">'+chapter.title+'<small>'+chapter.pieces.length+'首</small><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>';
       main.append(group);
       for(const entry of chapter.pieces){
         const position=progress(entry),total=entry.notes.length;

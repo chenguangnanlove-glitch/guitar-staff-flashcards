@@ -262,8 +262,6 @@ body.book141 main{padding: max(12px,env(safe-area-inset-top)) 16px 0;gap:0;min-h
 .book141 header{margin-bottom:14px}
 .book141 header strong{font-size:21px}
 .count141,.piece141 span,.piece141 small{color:#736b5c;font-weight:400;font-size:14px}
-.chapter141{font-size:18px;display:flex;gap:14px;align-items:center;margin:22px 0 16px}
-.chapter141:after{content:'';height:1px;background:#ded6c6;flex:1}
 .piece141,.leaf141{background:#fcf8ef;color:#263332}
 .piece141{display:block;padding:18px 16px 13px;border-radius:17px;border:1px solid #e8e0cf;background:#fffefa;box-shadow:0 5px 15px #473a240b;text-decoration:none}
 .piece141>div:first-child{display:flex;align-items:center;justify-content:space-between;font-size:20px}
@@ -302,7 +300,9 @@ body.book141 main{padding: max(12px,env(safe-area-inset-top)) 16px 0;gap:0;min-h
 #handSheet input:checked{background:#fff0c5;border-color:#e8bd5a}
 #handSheet input:before{content:'';display:block;width:20px;height:20px;background:#827f77;border-radius:50%}
 #handSheet input:checked:before{transform:translateX(20px);background:#263332}
-.songChapter .chapter141{cursor:pointer;list-style:none;font-weight:700;min-height:44px;margin:10px 0 6px}
+body.book141 main details.songChapter{background:transparent!important;border:0;border-radius:0;box-shadow:none}
+.songChapter .chapter141{display:flex;align-items:center;gap:8px;font-size:18px;cursor:pointer;list-style:none;font-weight:700;min-height:52px;margin:2px 0 12px;padding:0 16px;border-bottom:1px solid #e7dfd1;color:#263332}
+.songChapter .chapter141 small{margin-left:auto;font-size:14px;font-weight:400;color:#736b5c}
 .songChapter summary::-webkit-details-marker{display:none}
 .songChapter summary svg{order:1}
 .songChapter[open] summary svg{transform:rotate(180deg)}
