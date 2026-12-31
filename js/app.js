@@ -1,3 +1,4 @@
+import {controlGlyph} from './controls.js';
 import {toneBank,currentTone,applyTone,playTone,stopTone} from './tones.js';
 import {routes,streak,duetRule,receipt,duetLesson,tapDistance} from './paper.js';
 import { DUET_KEYS, duetPool, duetPositions, duetDeck, playingPairs } from './classical.js';
@@ -78,24 +79,24 @@ const ICONS = {
 
   home: '<path d="M3 11Q3 10 4 9L11 3Q12 2 13 3L20 9Q21 10 21 11V18Q21 21 18 21H14V15H10V21H6Q3 21 3 18Z"/>',
   book: '<path d="M3 5Q3 3 5 3H19Q21 3 21 5V19H6Q4 19 4 20H20V22H5Q3 22 3 20Z"/><path d="M12 3H17V12L14.5 10L12 12Z" fill="var(--primary-outline)"/>',
-  settings: '<path fill-rule="evenodd" d="M9 2H15L16 5L19 5L22 10L20 12L22 14L19 19L16 19L15 22H9L8 19L5 19L2 14L4 12L2 10L5 5L8 5ZM16 12a4 4 0 1 1-8 0a4 4 0 1 1 8 0"/>',
+  settings: controlGlyph('settings'),
   target: '<path d="M3 4V11H10L7.5 8.5A6 6 0 1 1 6 15L3 16A9.4 9.4 0 1 0 5.2 6.2Z"/><circle cx="12" cy="12" r="3.3"/>',
-  back: '<path d="M15 5L8 12L15 19" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" fill="none"/>',
-  arrowRight: '<path d="M9 5L16 12L9 19" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" fill="none"/>',
+  back: controlGlyph('back'),
+  arrowRight: controlGlyph('arrowRight'),
   install: '<path d="M10.5 2H13.5V10H18L12 16L6 10H10.5Z"/><rect x="3" y="18" width="18" height="3.5" rx="1.75"/>',
-  lock: '<path fill-rule="evenodd" d="M6 10V8a6 6 0 1 1 12 0V10Q21 10 21 13V18Q21 21 18 21H6Q3 21 3 18V13Q3 10 6 10ZM9 10H15V8a3 3 0 1 0-6 0ZM13.5 15a1.5 1.5 0 1 0-3 0V17a1.5 1.5 0 1 0 3 0Z"/>',
-  check: '<path d="M2 12l2.5-2.5L10 15 20 4.5 22.5 7 10 20Z"/>',
+  lock: controlGlyph('lock'),
+  check: controlGlyph('check'),
   info: '<path fill-rule="evenodd" d="M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M10.5 6v3h3V6zm0 5v7h3v-7z"/>',
-  speaker: '<path d="M2 8H7L13 3V21L7 16H2ZM16 8Q20 12 16 16L14.5 14.5Q17 12 14.5 9.5ZM19 4Q27 12 19 20L17.5 18.2Q24 12 17.5 5.8Z"/>',
-  refresh: '<path d="M3 3V11H11L8 8A6 6 0 1 1 6 15L3 16A9.4 9.4 0 1 0 5.2 6.2Z"/>',
-  trash: '<path d="M4 8H20L18.6 20Q18.5 22 16 22H8Q5.5 22 5.4 20ZM3 4H9V2H15V4H21V6H3Z"/>',
-  download: '<path d="M10.5 2H13.5V10H18L12 16L6 10H10.5Z"/><rect x="3" y="18" width="18" height="3.5" rx="1.75"/>',
-  upload: '<path d="M10.5 16H13.5V8H18L12 2L6 8H10.5Z"/><rect x="3" y="18" width="18" height="3.5" rx="1.75"/>',
-  copy: '<rect x="8" y="7" width="13" height="15" rx="3"/><path d="M3 17V5Q3 2 6 2H16V5H6V17Z"/>',
-  share: '<path d="M6 10L18 4V7L8 12L18 17V20L6 14Z"/><circle cx="6" cy="12" r="4"/><circle cx="18" cy="5" r="3.5"/><circle cx="18" cy="19" r="3.5"/>',
+  speaker: controlGlyph('speaker'),
+  refresh: controlGlyph('refresh'),
+  trash: controlGlyph('trash'),
+  download: controlGlyph('download'),
+  upload: controlGlyph('upload'),
+  copy: controlGlyph('copy'),
+  share: controlGlyph('share'),
 };
 
-const APP_VERSION = '1.4.4';
+const APP_VERSION = '1.4.5';
 const SHARE_SITE_URL = 'https://guitar-staff-flashcards.pages.dev/';
 
 /* ---------- 状态 ---------- */

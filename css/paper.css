@@ -179,7 +179,7 @@ body .dialog__title{font-size:20px;font-weight:600}
 body .dialog,body #board{background:white}
 body.paper #feedback:has(.wrong){color:#843b13}
 body.paper #hint,body #feedback #state{color:inherit}
-body #actions .btn{border-radius:18px}
+body #actions .btn{border-radius:var(--action-radius)}
 body #mic:not(.grey){background:#fff0c5;color:#624910}
 body .quiz-progress .segment.done,body.paper .progress span.done{background:#b3842b}
 body .quiz-count,body .quiz-range{color:#624910}
@@ -273,10 +273,6 @@ body.book141 main{padding: max(12px,env(safe-area-inset-top)) 16px 0;gap:0;min-h
 #music141 svg{max-height:calc(100dvh - 286px);min-height:min(118vw,456px)}
 #music141 .played :is(text,path){fill:#54816c;stroke:#54816c}
 .musicDock{position:sticky;bottom:0;z-index:2;background:#faf7ef;margin:auto -16px 0;padding:14px 16px max(16px,env(safe-area-inset-bottom));text-align:center}
-#message141{font-size:14px;color:#675b46;margin-bottom:12px}
-.musicButtons{display:flex;gap:12px}
-.musicButtons button,#board141 button{flex:1;min-height:56px;font-size:18px;border-radius:18px;background:#fff0c5;color:#263332;box-shadow:inset 0 0 0 1px #e8bd5a;font-weight:700}
-#run141,#board141 button{background:#263332;color:white;box-shadow:none}
 #board141{width:min(94vw,440px);background:#faf7ef;color:#263332;border:0;border-radius:24px;text-align:center}
 #board141::backdrop{background:#26211855}
 #board141 svg{display:block;width:100%;height:auto;max-height:52dvh;margin:14px 0}
@@ -285,10 +281,6 @@ body.book141 main{padding: max(12px,env(safe-area-inset-top)) 16px 0;gap:0;min-h
 .book141 .piece141{padding:14px 16px 10px}
 .book141 .excerpt141{margin:0 0 5px}
 .excerpt141 svg{max-height:92px}
-.demo142{display:flex;gap:8px;justify-content:center;margin-bottom:10px}
-.demo142 :is(button,select){font:inherit;font-size:15px;min-height:42px;padding:0 12px;border-radius:14px;border:1px solid #e5d9be;background:#fffdf7;color:#263332}
-.demo142 button:first-child{flex:1;font-weight:600}
-.demo142 button[aria-pressed=true]{background:#fff0c5;border-color:#e8bd5a}
 .book141 #music141 svg{min-height:min(105vw,410px);max-height:calc(100dvh - 328px)}
 .hide-leftHand .leftHand,.hide-rightHand .rightHand{visibility:hidden}
 #handSettings,#handSheet button{display:grid;place-items:center;width:44px;height:44px;background:transparent;border:0;color:#263332;padding:0;font-size:25px}
@@ -311,15 +303,86 @@ body.book141 main details.songChapter{background:transparent!important;border:0;
 #tone-bank .tone-row small{display:block;color:#716a5d;margin-top:5px}
 #tone-bank .tone-row button{width:auto;min-height:44px;padding:0 18px;border-radius:14px}
 #tone-bank[open] summary small{display:none}
-#loop144,#repick144{background:none;border:0;color:#76561a;font:inherit;font-weight:600;white-space:nowrap;padding:0}
-#loop144{font-size:15px;min-height:40px;padding:0 8px;border-radius:13px;background:#fff0c5}
-#loop144[aria-pressed=true]{box-shadow:inset 0 0 0 1px #dfa942}
-#loop144[hidden]{display:none}
+#repick144{background:none;border:0;color:#76561a;font:inherit;font-weight:600;white-space:nowrap;padding:0}
 #repick144{position:relative;text-decoration:underline;text-underline-offset:3px}
-#repick144:after{content:'';position:absolute;inset:-10px -8px}
+#repick144:after{content:'';position:absolute;inset:-14px -9px}
 #music141 [data-bar]{pointer-events:none}
 #music141.selectBars svg *{pointer-events:none}
 #music141.selectBars [data-bar]{pointer-events:all;cursor:pointer;fill:#f3cf6814;stroke:#d5b970;stroke-dasharray:5 5}
 #music141 [data-bar].selectedBar{fill:#ffdf8247;stroke:#d7a63d;stroke-width:1.5;stroke-dasharray:none}
-.book141:has(.selectBars) .musicDock button:disabled{opacity:.5}
-@media(max-width:370px){.book141 header:has(#loop144){gap:3px}.book141 header:has(#loop144) strong{font-size:16px}.book141 #loop144{font-size:14px;padding:0 5px}}
+.book141 .musicDock :disabled{opacity:.5}
+
+/* Shared actions. Do not target staff, fretboard, swatches or status badges. */
+body{--action-radius:12px;--action-edge:#e4ddcf;--action-gold:#fff0c5;--action-line:#efda9f}
+body :is(.btn,.ink,.option,.answer-btn,.finishActions>*,.finishShare button,.finishBody button,.lab-links a,.ref-labels button,.ranges button,.teacher select,.switch140 button,.desk dialog button,#typePick,#board141 button,#reveal,#closeBoard,#secondary button,#tone-bank button){
+ border-radius:var(--action-radius);min-height:44px;font-weight:600;box-shadow:none
+}
+body :is(.btn,.ink,.option,.finishActions>*,.finishShare button,.lab-links a,.ref-labels button,.desk dialog button,#reveal,#closeBoard,#secondary button){font-size:15px}
+body :is(.btn--outline,.option:not(.is-selected),.finishActions>:last-child,.finishShare button,.lab-links a){border:1px solid var(--action-edge)}
+body :is(.btn--filled,.ink,.finishActions>button:first-child,#board141 button,#closeBoard),body #results.finish131 #again,body.paper #play~#controls #actions .btn{font-size:16px;font-weight:600}
+body :is(.finishActions>button:first-child,#board141 button,#closeBoard){background:var(--ink);color:#fff}
+body :is(.quiz-reveal,#suggest,.goal-options [aria-pressed=true],.duet-tabs [aria-pressed=true],.option.is-selected,#sheetItems button[aria-pressed=true]){
+ background:var(--action-gold);color:var(--ink);border:1px solid var(--action-line)
+}
+body .desk #songBook{background:var(--action-gold);color:var(--ink);border:1px solid var(--action-line);box-shadow:none}
+body .desk :is(#go,#songBook){min-height:clamp(52px,6.7svh,56px);font-size:16px}
+body .desk .switch140 button{font-size:15px}
+body .desk .switch140 [aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--action-line)}
+body .desk .amount .switch140 button{min-height:44px}
+body .desk .unified #typePick{min-height:44px;border-radius:var(--action-radius)}
+body .desk :is(#sheetItems button,#closeSheet){min-height:44px}
+body :is(.btn,.ink,.finishActions>*,.finishShare button) svg,body #actions .btn svg{width:20px;height:20px;flex:none}
+body .app-bar .icon-btn svg,body #back svg,#handSettings svg{width:22px;height:22px}
+body :is(.btn,.ink,.icon-btn,.option,.finishActions>*,.desk button,.musicDock button,.lab-links a):active:not(:disabled){filter:brightness(.94);transform:none}
+body :is(.btn,.ink,.icon-btn,.option,.desk button,.musicDock button,.musicDock select,summary,#music141 [data-bar]):focus-visible{outline:2px solid #976315;outline-offset:2px}
+.settings-screen .switch{position:relative}
+.settings-screen .switch:after,.settings-screen .swatch:after{content:'';position:absolute;inset:-8px 0}
+.settings-screen .swatch:after{inset:-4px}
+#board141 button{min-height:52px}
+#handSheet label input{flex-shrink:0}
+
+/* One stable pair of tracks, including the split pause / stop state. */
+.book141 .musicDock{padding:14px 18px max(20px,env(safe-area-inset-bottom))}
+#message141{font-size:13px;color:#766b56;margin-bottom:16px;min-height:20px}
+.scoreTools,.scoreActions{display:grid;gap:10px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.scoreActions{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:12px}
+.musicDock button,.scoreSpeed,.demoGroup{
+ display:flex;align-items:center;justify-content:center;gap:7px;background:#fffcf6;border:1px solid var(--action-edge);
+ border-radius:var(--action-radius);padding:0;font:500 15px system-ui;color:#35413d;min-height:46px;min-width:0;white-space:nowrap
+}
+.musicDock button[hidden]{display:none}
+.musicDock svg{width:19px;height:19px;flex:none}
+.scoreSpeed{position:relative}
+.scoreSpeed select{appearance:none;width:100%;height:100%;text-align:center;text-align-last:center;border:none;background:transparent;color:inherit;font:inherit;padding:0 22px 0 0;border-radius:inherit;cursor:pointer}
+.scoreSpeed svg{width:15px;position:absolute;left:calc(50% + 11px);pointer-events:none}
+.scoreActions button,.demoGroup{min-height:54px;font-size:16px;font-weight:600}
+.demoGroup,#loop144[aria-pressed=true]{background:var(--action-gold);border-color:var(--action-line);color:#493b20}
+.demoGroup{gap:0;min-height:56px}
+.demoGroup button{background:none;flex:1;border:0;color:inherit}
+#end142{flex:0 0 48px;position:relative}
+#end142:before{content:'';position:absolute;left:0;top:14px;height:26px;width:1px;background:#dfc886}
+#run141{background:var(--ink);color:white;border-color:var(--ink)}
+.scoreActions svg{width:21px;height:21px}
+.scoreActions [aria-pressed=true] svg:first-child,.scoreActions [aria-pressed=false] svg:nth-child(2){display:none}
+@media(max-width:355px){
+ .scoreTools,.scoreActions{gap:6px}
+ .musicDock button{gap:3px;font-size:14px}
+ #end142{flex-basis:44px}
+}
+body .end140,body .tools button,body .settings-screen summary,body .desk #sheet summary{min-height:44px}
+body .tools button{min-width:44px}
+body .finish131 summary{min-height:44px}
+body .finish131 .finishBody .btn,body #tone-bank .tone-row button{border-radius:var(--action-radius)}
+body .desk .tools button{box-shadow:none}
+@media(max-height:880px){
+ .desk:has(.unified){gap:12px}
+ .desk:has(#typePick) .unified{margin-block:2px}
+}
+@media(max-height:810px){
+ .desk:has(.unified){gap:9px}
+ .desk:has(#typePick) .unified{padding-block:10px}
+ .unified>.switch140,.amount{margin-top:10px}
+ .unified #all{margin-top:5px}
+}
+body .duet-prompt #duet-control:not(.btn--filled),body .app-bar .duet-link.btn{background:var(--action-gold);border:1px solid var(--action-line);color:var(--ink)}
+body .duet-prompt #duet-control.btn--filled{background:var(--ink);color:white}

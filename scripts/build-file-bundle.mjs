@@ -26,6 +26,7 @@ const ORDER = [
   'theme.js',
   'pwa.js',
   'paper.js',
+  'controls.js',
   'app.js',
 ];
 
