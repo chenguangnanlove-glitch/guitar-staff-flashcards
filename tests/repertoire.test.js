@@ -10,7 +10,8 @@ for(const song of book)test(song.title+' 节拍、实音、记谱和指法',()=>
   const triple=song.id==='brook'||song.id==='birthday';
   assert.equal(song.meter,triple?'3/4':'4/4');
   for(const bar of song.bars){
-    assert.equal(bar.reduce((sum,n)=>sum+n.beats,0),song.pickup&&bar===song.bars[0]?1:song.pickup&&bar===song.bars.at(-1)?2:triple?3:4);
+    const start=bar.findIndex(n=>n.pickupStart);
+    assert.equal((start<0?bar:bar.slice(0,start)).reduce((sum,n)=>sum+n.beats,0),song.pickup&&bar===song.bars[0]?1:song.pickup&&bar===song.bars.at(-1)?2:triple?3:4);
     bar.forEach((n,i)=>{
       if(n.tie){assert.equal(n.actualMidi,song.notes[n.attack].actualMidi);return;}
       assert.equal(n.actualMidi,[null,64,59,55,50,45,40][n.string]+n.fret);
@@ -63,7 +64,11 @@ test('单元两种练习覆盖全部音位，曲目不超范围',()=>{
 });
 test('1922 No.16 生日版，弱起与尾小节合成三拍',()=>{
   const s=book.find(s=>s.id==='birthday');
-  assert.deepEqual(s.bars.map(b=>b.reduce((t,n)=>t+n.beats,0)),[1,3,3,3,3,3,3,3,2]);
+  assert.deepEqual(s.bars.map(b=>b.reduce((t,n)=>t+n.beats,0)),[1,3,3,3,3,3,4,3,2]);
+  assert.deepEqual(s.notes.filter(n=>n.actualMidi===57).map(n=>n.beats),[1,1,2]);
+  assert.deepEqual(s.notes.flatMap((n,i)=>n.fermata?[i]:[]),[18]);
+  assert.equal(s.bars[6][1].extraBeats,.5);
+  assert.ok(s.bars[6][2].pickupStart);
   assert.deepEqual(s.notes.map(n=>n.actualMidi),[55,55,57,55,60,59,55,55,57,55,62,60,55,55,67,64,60,59,57,65,65,64,60,62,60]);
   assert.deepEqual(s.notes.flatMap((n,i)=>n.beats===.5?[i]:[]),[0,1,6,7,12,13,19,20]);
 });

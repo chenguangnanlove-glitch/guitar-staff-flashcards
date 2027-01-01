@@ -61,12 +61,17 @@ function engrave(host,song,preview=false,lineMode=false){
       const base={0.5:'8',1:'q',2:'h',4:'w'}[dotted?f.beats/1.5:f.beats];
       const n=new V.StaveNote({keys:[f.rest?'b/4':f.pitch.vexKey],
         duration:base+(dotted?'d':'')+(f.rest?'r':''),autoStem:true});
+      if(f.fermata)n.addModifier(new V.Articulation('a@a').setPosition(V.Modifier.Position.ABOVE),0);
       if(dotted)V.Dot.buildAndAttach([n]);
       return n;
     });
     stave.setNoteStartX(stave.getNoteStartX()+10);
     V.Formatter.FormatAndDraw(ctx,stave,notes,{autoBeam:bar.some(n=>n.beats===.5)});
     notes.forEach((n,i)=>{
+      if(bar[i].pickupStart){
+        const x=(notes[i-1].getAbsoluteX()+n.getAbsoluteX())/2+4;
+        add('line',{x1:x,x2:x,y1:stave.getYForLine(0),y2:stave.getYForLine(4),stroke:'#60594e','stroke-width':.9});
+      }
       if(bar[i].tie){
         const link=(firstNote,lastNote)=>new V.StaveTie({firstNote,lastNote,firstIndexes:[0],lastIndexes:[0]}).setContext(ctx).draw();
         if(i===0&&k%2===0){link(previous,null);link(null,n);}

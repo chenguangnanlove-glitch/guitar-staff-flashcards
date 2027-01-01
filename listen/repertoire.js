@@ -7,7 +7,7 @@ export function piece(id,title,subtitle,bpm,hands,score,meter='4/4',pickup=0){
   const measures=score.split('|'),full=Number(meter.split('/')[0]);
   const bars=measures.map((bar,k)=>{
     const events=bar.trim().split(/ +/).map((token,i)=>{
-      const [code,length='1']=token.replace(/^~/,'').split(':');
+      const [code,length='1',hold]=token.replace(/^~/,'').split(':');
       const beats=Number(length),tie=token.startsWith('~');
       if(code==='r'){
         prior=null;
@@ -19,13 +19,20 @@ export function piece(id,title,subtitle,bpm,hands,score,meter='4/4',pickup=0){
         if(!prior||prior.key!==note.key)throw Error('Invalid tie');
         prior.beats+=beats;
       }else{
-        prior={...note,beats,left:fret,right:hands[stroke++%hands.length]};
+        prior={...note,beats,...(hold?{fermata:true,extraBeats:Number(hold)}:{}),left:fret,right:hands[stroke++%hands.length]};
         notes.push(prior);
       }
       return {...prior,beats,tie,attack:notes.length-1};
     });
     const expected=pickup&&k===0?pickup:pickup&&k===measures.length-1?full-pickup:full;
-    if(events.reduce((n,e)=>n+e.beats,0)!==expected)throw Error(id+' bar '+(k+1));
+    // A fresh pickup after a fermata shares the loop slot, not the preceding measure.
+    const split=events.findIndex(e=>e.fermata)+1;
+    const duration=list=>list.reduce((n,e)=>n+e.beats,0);
+    if(split&&split<events.length){
+      if(!pickup||duration(events.slice(split))!==pickup)throw Error('Invalid pickup');
+      events[split].pickupStart=true;
+    }
+    if(duration(split?events.slice(0,split):events)!==expected)throw Error(id+' bar '+(k+1));
     offsets.push(notes.length);
     return events;
   });
@@ -56,5 +63,5 @@ export const book=[
   // The two eighths on each two-syllable pickup are separately articulated.
   piece('birthday','生日快乐','三拍子 · 弱起',52,'im',
     '30:0.5 30:0.5|32 30 21|20:2 30:0.5 30:0.5|32 30 23|21:2 30:0.5 30:0.5|'+
-    '13 10 21|20 32 11:0.5 11:0.5|10 21 23|21:2','3/4',1)
+    '13 10 21|20 32:2:0.5 11:0.5 11:0.5|10 21 23|21:2','3/4',1)
 ];
