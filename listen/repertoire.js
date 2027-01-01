@@ -1,13 +1,36 @@
 import {makeNote} from '../js/music.js';
 
-// Each token is string/fret, one quarter note. Derive both octaves from standard tuning.
-function piece(id,title,subtitle,bpm,hands,score){
-  const bars=score.split('|').map(bar=>bar.trim().split(/ +/).map((token,i)=>{
-    const [string,fret]=[...token].map(Number);
-    return {...makeNote(string,fret),beats:1,left:fret,right:hands[i%hands.length]};
-  }));
-  return {id,title,subtitle,bpm,bars,meter:bars[0].length+'/4',notes:bars.flat()};
+// Two digits = string/fret. Durations in quarter beats. ~ continues a tie.
+export function piece(id,title,subtitle,bpm,hands,score,meter='4/4'){
+  const notes=[],offsets=[0];
+  let prior,stroke=0;
+  const bars=score.split('|').map((bar,k)=>{
+    const events=bar.trim().split(/ +/).map((token,i)=>{
+      const [code,length='1']=token.replace(/^~/,'').split(':');
+      const beats=Number(length),tie=token.startsWith('~');
+      if(code==='r'){
+        prior=null;
+        return {rest:true,beats,attack:null};
+      }
+      const [string,fret]=[...code].map(Number);
+      const note=makeNote(string,fret);
+      if(tie){
+        if(!prior||prior.key!==note.key)throw Error('Invalid tie');
+        prior.beats+=beats;
+      }else{
+        prior={...note,beats,left:fret,right:hands[stroke++%hands.length]};
+        notes.push(prior);
+      }
+      return {...prior,beats,tie,attack:notes.length-1};
+    });
+    if(events.reduce((n,e)=>n+e.beats,0)!==Number(meter.split('/')[0]))throw Error(id+' bar '+(k+1));
+    offsets.push(notes.length);
+    return events;
+  });
+  return {id,title,subtitle,bpm,bars,meter,notes,offsets};
 }
+
+export const unitOne=['10','11','13','20','21','23'].map(s=>makeNote(+s[0],+s[1]));
 
 export const book=[
   piece('dawn','晨光','上三弦空弦',64,'im',
@@ -19,5 +42,11 @@ export const book=[
   piece('bear','小熊散步','低音弦 · 拇指',60,'p',
     '60 50 63 61|60 63 50 52|53 52 50 40|42 43 42 40|53 52 50 63|61 63 61 60'),
   piece('brook','小溪','分解和弦 · p i m',72,'pim',
-    '53 30 10|50 21 10|40 32 11|63 20 13|63 20 11|53 21 10')
+    '53 30 10|50 21 10|40 32 11|63 20 13|63 20 11|53 21 10','3/4'),
+  // 始信音乐吉他入门教材 v5，PDF 第 6、7 页。右手指法沿用首行交替。
+  piece('mary','玛丽有只小羊羔','两弦 · 延音线',72,'im',
+    '10 23 21 23|10 10 10:2|23 23 23:2|10 10 10:2|10 23 21 23|10 10 10 21|23 23 10 23|21:2 ~21:2'),
+  piece('bee','小蜜蜂','两弦 · 全音符',76,'im',
+    '13 10 10:2|11 23 23:2|21 23 10 11|13 13 13:2|13 10 10 10|11 23 23 23|21 10 13 13|10:4|'+
+    '23 23 23 23|23 10 11:2|10 10 10 10|10 11 13:2|13 10 10:2|11 23 23:2|21 10 13 13|21:4')
 ];

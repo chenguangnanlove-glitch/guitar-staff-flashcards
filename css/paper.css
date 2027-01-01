@@ -414,3 +414,10 @@ body:has(#handSheet[open]){overflow:hidden}
 .leaf141 .oneLine{margin:16px 0}
 #cue146{font-size:16px;font-weight:500;color:#614e2d;margin:0 auto 14px;line-height:1.6}
 .leaf141:has(.oneLine) #cue146{margin:0 auto}
+
+.unit147{display:flex;gap:8px;align-items:center;margin:0 0 14px;font-size:15px}
+.unit147 span{color:#736b5c;margin-right:auto}
+.unit147 a{background:#fff0c5;border:1px solid #e7c87c;padding:0 13px;line-height:44px;border-radius:12px;text-decoration:none;color:#263332;font-weight:600}
+#unitBoard svg{width:100%;height:auto;max-height:43dvh;margin-bottom:14px}
+#unitStaff{max-width:390px;margin:auto}
+#music141.long147:not(.oneLine) svg{max-height:none;min-height:0}

@@ -48,8 +48,9 @@ export function perform(song,sr,bright=1){
  for(const n of song.notes)times.push(times.at(-1)+60*n.beats/song.bpm)
  const dry=new Float32Array(Math.round((times.at(-1)+3.4)*sr))
  song.notes.forEach((n,i)=>{
+   if(n.rest||n.tie)return;
    const x=voice(n,sr,i,(i%song.bars[0].length===0?1.06:.97)+.024*Math.sin(i*5),bright)
-   const at=Math.round(times[i]*sr),next=song.notes.findIndex((m,j)=>j>i&&m.string===n.string)
+   const at=Math.round(times[i]*sr),next=song.notes.findIndex((m,j)=>j>i&&(m.rest||(!m.tie&&m.string===n.string)))
    const end=next<0?x.length:Math.min(x.length,Math.round(times[next]*sr)-at)
    for(let j=0;j<end;j++)dry[at+j]+=x[j]*Math.min(1,(end-j)/(.022*sr))
  })
