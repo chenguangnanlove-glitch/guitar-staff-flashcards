@@ -1,6 +1,6 @@
 import {controlIcon} from '../js/controls.js';
-import {drawSequence} from '../js/staff.js';
-import {book,unitOne} from './repertoire.js';
+import {courseRange} from '../js/music.js';
+import {book} from './repertoire.js';
 import {playStudy} from './demo.js';
 import {renderFingerboard} from '../js/fingerboard.js';
 import {record} from './session.js';
@@ -21,6 +21,12 @@ function progress(song){
 }
 
 // Format two measures per system. Keep the engraved score stationary as the cursor moves.
+function measureLabel(song,a,b=a){
+  const offset=song.pickup?0:1;
+  if(!offset&&!a)return b?'弱起至第 '+b+' 小节':'弱起';
+  return '第 '+(a+offset)+(a===b?'':'–'+(b+offset))+' 小节';
+}
+
 function engrave(host,song,preview=false,lineMode=false){
   const V=globalThis.VexFlow;
   const renderer=new V.Renderer(host,V.Renderer.Backends.SVG);
@@ -43,7 +49,7 @@ function engrave(host,song,preview=false,lineMode=false){
   };
   const finger={stroke:'none',fill:'#302c26','font-family':'serif','text-anchor':'middle'};
   song.bars.slice(0,preview?2:undefined).forEach((bar,k)=>{
-    const y=(preview?20:spacing===154?24:43)+Math.floor(k/2)*spacing,split=k<2||lineMode?268:257;
+    const y=(preview?20:spacing===154?24:43)+Math.floor(k/2)*spacing,split=song.pickup&&k<2?235:k<2||lineMode?268:257;
     const stave=new V.Stave(k%2?split:4,y,k%2?472-split:split-4);
     if(k%2===0)stave.addClef('treble');
     else stave.setBegBarType(V.Barline.type.NONE);
@@ -59,7 +65,7 @@ function engrave(host,song,preview=false,lineMode=false){
       return n;
     });
     stave.setNoteStartX(stave.getNoteStartX()+10);
-    V.Formatter.FormatAndDraw(ctx,stave,notes);
+    V.Formatter.FormatAndDraw(ctx,stave,notes,{autoBeam:bar.some(n=>n.beats===.5)});
     notes.forEach((n,i)=>{
       if(bar[i].tie){
         const link=(firstNote,lastNote)=>new V.StaveTie({firstNote,lastNote,firstIndexes:[0],lastIndexes:[0]}).setContext(ctx).draw();
@@ -72,7 +78,7 @@ function engrave(host,song,preview=false,lineMode=false){
     const left=k%2?split:4,right=k%2?472:split;
     const box=add('rect',{'data-bar':k,x:left+2,y:stave.getYForLine(0)-52,
       width:right-left-4,height:144,rx:9,fill:'transparent',stroke:'none',
-      role:'button','aria-label':'第 '+(k+1)+' 小节'});
+      role:'button','aria-label':measureLabel(song,k)});
     svg.prepend(box);
     notes.forEach((n,i)=>{
       const x=n.getAbsoluteX()+6,top=stave.getYForLine(0);
@@ -105,7 +111,7 @@ function engrave(host,song,preview=false,lineMode=false){
     if(lineMode){
       const row=(current||marks.at(-1)).row;
       svg.setAttribute('viewBox','0 '+row*190+' 480 190');
-      svg.setAttribute('aria-label',song.title+' · '+song.meter+' · 第 '+(row*2+1)+'–'+(row*2+2)+' 小节');
+      svg.setAttribute('aria-label',song.title+' · '+song.meter+' · '+measureLabel(song,row*2,Math.min(row*2+1,song.bars.length-1)));
     }
     cursor.style.display=current?'':'none';
     if(!current)return;
@@ -131,16 +137,17 @@ export function openBook(id,{toggle,stop,orientation}){
   back.onclick=e=>{e.preventDefault();stop();location.replace(back.href);};
   document.getElementById('mic').hidden=true;
   document.getElementById('controls').hidden=true;
-  if(['unit1-tap','unit1-play'].includes(id)){
-    back.href='?song=library';
-    back.setAttribute('aria-label','返回曲谱库');
-    return drill(main,id==='unit1-play',toggle,stop,orientation);
-  }
   if(!song){
-    const ids=['bell','mary','bee'];
+    if(id==='unit1-tap'||id==='unit1-play'){
+      location.replace(id==='unit1-tap'?'../#/quiz/unit1':'?unit=unit1&round=10');
+      return;
+    }
+    practiceMenu(header,main);
+    const pieces=(...ids)=>ids.map(id=>book.find(s=>s.id===id));
     const chapters=[
-      {title:'第一单元 · 一、二弦',pieces:ids.map(id=>book.find(s=>s.id===id)),unit:true},
-      {title:'其他练习曲',pieces:book.filter(s=>!ids.includes(s.id))}
+      {title:'第一单元 · 一、二弦',pieces:pieces('bell','mary','bee')},
+      {title:'第二单元 · 上三弦',pieces:pieces('dawn','hop','birthday')},
+      {title:'其他练习曲',pieces:pieces('bear','brook')}
     ];
     for(const chapter of chapters){
       if(!chapter.pieces.length)continue;
@@ -149,14 +156,12 @@ export function openBook(id,{toggle,stop,orientation}){
       group.className='songChapter';
       group.innerHTML='<summary class="chapter141">'+chapter.title+'<small>'+chapter.pieces.length+'首</small><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>';
       main.append(group);
-      if(chapter.unit)group.insertAdjacentHTML('beforeend',`<div class="unit147"><span>6 个音位</span>
-        <a href="?song=unit1-tap">指板答题</a><a href="?song=unit1-play">真琴弹奏</a></div>`);
       for(const entry of chapter.pieces){
         const position=progress(entry),total=entry.notes.length;
         const link=document.createElement('a');
         link.className='piece141';
         link.href='?song='+entry.id;
-        link.innerHTML='<div><b>'+entry.title+'</b><span>'+entry.subtitle+'</span></div><div class="excerpt141"></div><small>'+entry.meter+'　·　'+entry.bars.length+' 小节'+(hasCompleted(entry)?'　·　已弹完':position?'　·　已弹 '+position+' / '+total+' 音':'')+'</small>';
+        link.innerHTML='<div><b>'+entry.title+'</b><span>'+entry.subtitle+'</span></div><div class="excerpt141"></div><small>'+entry.meter+'　·　'+(entry.bars.length-(entry.pickup?1:0))+' 小节'+(hasCompleted(entry)?'　·　已弹完':position?'　·　已弹 '+position+' / '+total+' 音':'')+'</small>';
         group.append(link);
         engrave(link.querySelector('.excerpt141'),entry,true);
       }
@@ -265,7 +270,7 @@ export function openBook(id,{toggle,stop,orientation}){
     mark(a,b);
     loop.querySelector('span').textContent='退出循环';
     for(const button of [demo,speed,run,hint])button.disabled=false;
-    subtitle.innerHTML='第 '+(a+1)+(b===a?'':'–'+(b+1))+' 小节 · <button id="repick144">重选</button>';
+    subtitle.innerHTML=measureLabel(song,a,b)+' · <button id="repick144">重选</button>';
     by('repick144').onclick=()=>selectBars(true);
     loop.focus({preventScroll:true});
     position=range.start;
@@ -472,64 +477,32 @@ export function openBook(id,{toggle,stop,orientation}){
   };
 }
 
-// A transient unit deck: no level, mastery or whole-song writes.
-function drill(main,play,toggle,stop,orientation){
-  main.querySelector('header strong').textContent=play?'真琴弹奏':'指板答题';
-  main.insertAdjacentHTML('beforeend',`<div class="leaf141"><h1>第一单元</h1><p>一、二弦 · 6 个音位</p><div id="unitStaff"></div></div>
-    <div class="musicDock"><div id="message141" role="status"></div><div id="unitBoard"></div>
-    <div class="scoreActions"><button id="unitHint">提示</button><button id="unitGo"></button></div></div>`);
-  const host=main.querySelector('#unitStaff'),board=main.querySelector('#unitBoard');
-  const msg=main.querySelector('#message141'),hint=main.querySelector('#unitHint'),run=main.querySelector('#unitGo');
-  let deck=[],index=0,running=false;
-  const done=()=>index===deck.length;
-  function show(text){
-    const from=Math.floor(Math.min(index,deck.length-1)/3)*3;
-    drawSequence(host,deck.slice(from,from+3).map((note,i)=>({note,status:from+i<index?'correct':null})),index-from);
-    msg.textContent=index+' / '+deck.length+' · '+(done()?'练习完成':text);
-    hint.disabled=done();
-    board.hidden=play||done();
-    if(done())run.textContent='再练一次';
+function practiceMenu(header,main){
+  header.insertAdjacentHTML('beforeend',`<button id="handSettings" aria-label="单元音位练习" aria-haspopup="dialog">${controlIcon('board')}</button>`);
+  main.insertAdjacentHTML('beforeend',`<dialog id="handSheet" aria-labelledby="practiceTitle">
+    <div class="sheetTop"><strong id="practiceTitle">音位练习</strong><button id="close146" aria-label="关闭" autofocus><svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg></button></div>
+    <section><h2>选择单元</h2>${['unit1','unit2'].map(courseRange).map(u=>`<button class="range148" value="${u.id}">${u.title}<small>${u.rangeLabel}</small></button>`).join('')}</section>
+    <section><h2>练习方式</h2><a id="tap148">${controlIcon('board')}指板答题</a><a id="play148">${controlIcon('mic')}真琴弹奏</a></section>
+  </dialog>`);
+  const dialog=main.querySelector('dialog#handSheet');
+  const choices=[...dialog.querySelectorAll('.range148')];
+  function select(id){
+    for(const b of choices)b.setAttribute('aria-pressed',b.value===id);
+    dialog.querySelector('#tap148').href='../#/quiz/'+id;
+    dialog.querySelector('#play148').href='?unit='+id+'&round=10';
   }
-  function paused(text){
-    running=false;
-    run.textContent=play?'开启麦克风':'结束练习';
-    show(play?(text||'声音仅在本机分析，不上传、不保存'):'点出高亮的音');
-  }
-  function reset(){
-    deck=[];index=0;
-    for(let pass=0;pass<2;pass++){
-      const pool=[...unitOne];
-      while(pool.length)deck.push(...pool.splice(Math.floor(Math.random()*pool.length),1));
-    }
-    paused();
-  }
-  function advance(){
-    index++;
-    if(done()&&play)stop();
-    show('正确');
-  }
-  if(!play)renderFingerboard(board,{orientation,onSelect:({string,fret})=>{
-    if(done())return;
-    const n=deck[index];
-    if(string===n.string&&fret===n.fret)advance();
-    else show('再试一次');
-  }});
-  hint.onclick=()=>{if(!done())show(deck[index].pitch.name+' · '+deck[index].positionLabel);};
-  run.onclick=()=>{
-    if(done())return reset();
-    if(play)toggle();
-    else main.querySelector('header a').click();
+  choices.forEach(b=>b.onclick=()=>select(b.value));
+  select('unit1');
+  header.querySelector('#handSettings').onclick=()=>{
+    history.pushState({practice:true},'',location.href);
+    dialog.showModal();
   };
-  reset();
-  return {
-    includeBass:false,paused,
-    pending(){run.textContent='取消开启';show('等待麦克风授权');},
-    ready(){running=true;run.textContent='暂停';show('弹出高亮的音');},
-    frame(f,options,rate){
-      if(!running||done()||(!f.result&&!f.missed))return;
-      const attempt=record({note:deck[index],events:[],ms:0},f,options,rate);
-      if(attempt.right)advance();
-      else show(attempt.valid?'再试一次':'没听清，请再拨一次');
-    }
+  function close(){dialog.close();if(history.state?.practice)history.back();}
+  dialog.querySelector('#close146').onclick=close;
+  dialog.oncancel=e=>{e.preventDefault();close();};
+  dialog.onclick=e=>{
+    if(e.target===dialog&&e.clientX<dialog.getBoundingClientRect().left)close();
+    if(e.target.closest('a')){dialog.close();history.replaceState(null,'',location.href);}
   };
+  window.addEventListener('popstate',()=>dialog.close());
 }

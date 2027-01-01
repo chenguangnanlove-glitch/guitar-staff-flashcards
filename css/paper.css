@@ -415,9 +415,14 @@ body:has(#handSheet[open]){overflow:hidden}
 #cue146{font-size:16px;font-weight:500;color:#614e2d;margin:0 auto 14px;line-height:1.6}
 .leaf141:has(.oneLine) #cue146{margin:0 auto}
 
-.unit147{display:flex;gap:8px;align-items:center;margin:0 0 14px;font-size:15px}
-.unit147 span{color:#736b5c;margin-right:auto}
-.unit147 a{background:#fff0c5;border:1px solid #e7c87c;padding:0 13px;line-height:44px;border-radius:12px;text-decoration:none;color:#263332;font-weight:600}
-#unitBoard svg{width:100%;height:auto;max-height:43dvh;margin-bottom:14px}
-#unitStaff{max-width:390px;margin:auto}
 #music141.long147:not(.oneLine) svg{max-height:none;min-height:0}
+
+#handSheet button.range148,#handSheet a{width:100%;min-height:54px;display:flex;align-items:center;gap:10px;padding:0 12px;border-radius:12px;color:var(--ink);text-decoration:none}
+#handSheet .range148 small{margin-left:auto;color:#726449;font-size:13px}
+#handSheet a{background:white;border:1px solid #e7e0d2;margin-top:10px}
+#handSheet a:active{background:#fff0c5}
+@media(max-height:800px){
+ .quiz-screen.course148:not(:has(.feedback)){gap:9px}
+ .course148 #quiz-staff svg{max-height:25svh}
+ .course148 #quiz-board .fingerboard-svg{max-height:43svh}
+}

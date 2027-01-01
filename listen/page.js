@@ -1,3 +1,4 @@
+import {courseRange} from '../js/music.js';
 import {duetRule,receipt,streak,duetLesson,playedDistance} from '../js/paper.js';
 import {loadProgress,loadClassical,saveProgress} from '../js/storage.js';
 import {DUET_KEYS,playingPairs} from '../js/classical.js';
@@ -60,8 +61,14 @@ function courseProgress(store){
 const stored=loadPlaying();
 const progress=courseProgress(stored);
 const rule=duo && duetRule(key,loadProgress(),loadClassical(),stored,settings);
-const temporary=!!rule && new URLSearchParams(location.search).get('task')==='1';
-byId('back').href='../#/play';
+const unit=sequence&&!duo&&!songId&&!lab?courseRange(params.get('unit')):null;
+const temporary=!!unit||!!rule && new URLSearchParams(location.search).get('task')==='1';
+byId('back').href=unit?'?song=library':'../#/play';
+if(unit){
+  byId('back').setAttribute('aria-label','返回曲谱库');
+  const exit=document.querySelector('.finishActions a');
+  exit.href='?song=library';exit.textContent='返回曲谱库';
+}
 if(rule && !temporary)location.replace('../#/play');
 DUET_KEYS.forEach((k,i)=>{
   const mastered=stored.duets?.[k.id]?.levels[k.id]||[];
@@ -92,6 +99,7 @@ function updateSelection(){
   byId('choice').textContent=scope;
   byId('rangeLabel').textContent=review?'错音复习':scope;
   if(route)rangeName='第'+Number(route.id)+'关 · '+route.title;
+  if(unit)rangeName=unit.title+" · "+unit.rangeLabel;
   for(const b of document.querySelectorAll('[data-route]'))b.setAttribute('aria-pressed',b.dataset.route===route?.id);
   byId('choice').textContent=route||review?'自选弦与品':modeLabel[mode]+' · '+scope;
   for(const b of document.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',!review &&
@@ -287,7 +295,7 @@ function finish(){
     if(finished)return;
     stop();
     if(finished)return; // stop may settle the last pending result
-    if(!index){location.replace('../#/play');return;}
+    if(!index){location.replace(unit?'?song=library':'../#/play');return;}
     const saved=saveCompleted();
     finished=true;
     document.body.classList.remove('paper');
@@ -306,7 +314,7 @@ function finish(){
       note:!saved?'本机保存失败':revisit.length?'建议再练 · '+revisit.slice(0,2).join('、')+(revisit.length>2?' 等':''):''
     });
     byId('recap').textContent=(revisit.length?'值得再练 · '+revisit.join('、'):retry?'提示后完成，继续加油':'本组全部首次答对')+(saved?'':' · 本机保存失败');
-    byId('retryRow').hidden=!!duo||!saved||!loadPlaying().review.length;
+    byId('retryRow').hidden=!!unit||!!duo||!saved||!loadPlaying().review.length;
     byId('ungraded').textContent='未判分 '+(miss+timeout)+' 次 · 不扣分';
     byId('counts').textContent='未稳定识别 '+miss+' 次 · 超时 '+timeout+' 次';
     byId('report').value=data.text;
@@ -522,7 +530,9 @@ if(lab){
   debug.open=true;
 }
 const selected=routes.find(r=>r.id===params.get('level'));
-if(!duo && params.get('level')==='free' && !params.has('strings')){
+if(unit){
+  choose({strings:unit.strings,frets:unit.frets,mode:'natural'});
+}else if(!duo && params.get('level')==='free' && !params.has('strings')){
   choose({mode:'all'});byId('scope').open=true;
 }else if(selected)choose(selected.config,selected);
 else if(params.get('level')==='free' && Object.hasOwn(modeLabel,params.get('mode')) &&
@@ -530,7 +540,7 @@ else if(params.get('level')==='free' && Object.hasOwn(modeLabel,params.get('mode
   choose({mode:params.get('mode'),strings:[...params.get('strings')].map(Number),frets:[...params.get('frets')].map(Number)});
   byId('scope').open=true;
 }else updateSelection();
-if(!duo && location.hash==='#review'){
+if(!unit&&!duo && location.hash==='#review'){
   history.replaceState(null,'',location.pathname);
   if(progress.review.length)choose({strings:allStrings,frets:[0,1,2,3],review:progress.review});
 }
@@ -547,11 +557,11 @@ function prepareQuestion(){
     byId('counter').parentNode.before(name);
   }
   draw();
-  const scope=duo?'第一把位 · 同时弹响低音和高音':(route?.scope||rangeName)+' · 每次弹一个音';
+  const scope=unit?'每次弹一个音':duo?'第一把位 · 同时弹响低音和高音':(route?.scope||rangeName)+' · 每次弹一个音';
   show('准备弹奏',scope);
   buttonLabel.textContent='开启麦克风';
   byId('tip').hidden=false;
-  byId('tip').textContent=(temporary?'临时练习 · ':'')+'声音仅在本机分析，不上传、不保存';
+  byId('tip').textContent=(temporary&&!unit?'临时练习 · ':'')+'声音仅在本机分析，不上传、不保存';
 }
 if(songId){
   const {openBook}=await import('./song.js');

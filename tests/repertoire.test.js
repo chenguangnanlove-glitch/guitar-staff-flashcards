@@ -4,13 +4,13 @@ import {book} from '../listen/repertoire.js';
 
 test('小风铃原谱和进度键兼容',()=>{
   assert.equal(book.find(s=>s.id==='bell').notes.map(n=>n.fret).join(''),'013103103101031001331310');
-  assert.equal(new Set(book.map(s=>s.id)).size,7);
+  assert.equal(new Set(book.map(s=>s.id)).size,8);
 });
 for(const song of book)test(song.title+' 节拍、实音、记谱和指法',()=>{
-  const triple=song.id==='brook';
+  const triple=song.id==='brook'||song.id==='birthday';
   assert.equal(song.meter,triple?'3/4':'4/4');
   for(const bar of song.bars){
-    assert.equal(bar.reduce((sum,n)=>sum+n.beats,0),triple?3:4);
+    assert.equal(bar.reduce((sum,n)=>sum+n.beats,0),song.pickup&&bar===song.bars[0]?1:song.pickup&&bar===song.bars.at(-1)?2:triple?3:4);
     bar.forEach((n,i)=>{
       if(n.tie){assert.equal(n.actualMidi,song.notes[n.attack].actualMidi);return;}
       assert.equal(n.actualMidi,[null,64,59,55,50,45,40][n.string]+n.fret);
@@ -18,7 +18,7 @@ for(const song of book)test(song.title+' 节拍、实音、记谱和指法',()=>
       assert.ok([0,2,4,5,7,9,11].includes(n.actualMidi%12));
       assert.equal(n.left,n.fret);
       assert.ok(n.fret>=0&&n.fret<=3);
-      assert.equal(n.right,triple?'pim'[i]:song.id==='bear'?'p':'im'[(song.offsets[song.bars.indexOf(bar)]+i)%2]);
+      assert.equal(n.right,song.id==='brook'?'pim'[i]:song.id==='bear'?'p':'im'[(song.offsets[song.bars.indexOf(bar)]+i)%2]);
       assert.equal(n.string>=4,n.right==='p');
       if(song.id==='dawn')assert.equal(n.fret,0);
       if(song.id==='bell')assert.equal(n.string,1);
@@ -47,4 +47,23 @@ test('休止、附点、八分、同音重拨和延音分离',()=>{
   const audio=perform({...s,notes:s.bars.flat()},48000);
   assert.ok(audio.every(Number.isFinite));
   assert.ok(audio.slice(96000,106000).every(x=>Math.abs(x)<.001));
+});
+
+import {courseRange} from '../js/music.js';
+import {pool} from '../listen/session.js';
+import {getLevelPool} from '../js/levels.js';
+test('单元两种练习覆盖全部音位，曲目不超范围',()=>{
+  for(const [id,ids,midis] of [['unit1',['bell','mary','bee'],[59,60,62,64,65,67]],['unit2',['dawn','hop','birthday'],[55,57,59,60,62,64,65,67]]]){
+    const range=courseRange(id);
+    const pitchSet=notes=>[...new Set(notes.map(n=>n.actualMidi))].sort();
+    assert.deepEqual(pitchSet(pool(range)),midis);
+    assert.deepEqual(pitchSet(getLevelPool(range)),midis);
+    assert.deepEqual(pitchSet(book.filter(s=>ids.includes(s.id)).flatMap(s=>s.notes)),id==="unit1"?midis.slice(1):midis);
+  }
+});
+test('1922 No.16 生日版，弱起与尾小节合成三拍',()=>{
+  const s=book.find(s=>s.id==='birthday');
+  assert.deepEqual(s.bars.map(b=>b.reduce((t,n)=>t+n.beats,0)),[1,3,3,3,3,3,3,3,2]);
+  assert.deepEqual(s.notes.map(n=>n.actualMidi),[55,55,57,55,60,59,55,55,57,55,62,60,55,55,67,64,60,59,57,65,65,64,60,62,60]);
+  assert.deepEqual(s.notes.flatMap((n,i)=>n.beats===.5?[i]:[]),[0,1,6,7,12,13,19,20]);
 });

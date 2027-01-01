@@ -327,3 +327,12 @@ export function formatDuration(ms) {
 export function formatPercent(value) {
   return `${Math.round(value * 100)}%`;
 }
+
+// Isolated course ranges shared by the regular quiz and listening screens.
+export function courseRange(id) {
+  if(id!=='unit1' && id!=='unit2')return null;
+  const first=id==='unit1';
+  const title=first?'第一单元':'第二单元';
+  return {id,title,shortTitle:title,strings:first?[1,2]:[1,2,3],frets:[0,1,2,3],
+    naturalsOnly:true,stringHint:0,rangeLabel:first?'①② 弦 · 6 个音位':'①②③ 弦 · 8 个音位'};
+}

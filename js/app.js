@@ -15,6 +15,7 @@ import {
   makeNote,
   pitchClassChoices,
   spellPitch,
+  courseRange,
 } from './music.js';
 import {
   LEVELS,
@@ -96,7 +97,7 @@ const ICONS = {
   share: controlGlyph('share'),
 };
 
-const APP_VERSION = '1.4.7';
+const APP_VERSION = '1.4.8';
 const SHARE_SITE_URL = 'https://guitar-staff-flashcards.pages.dev/';
 
 /* ---------- 状态 ---------- */
@@ -1007,6 +1008,14 @@ function startFocusSession() {
 function ensureQuizSession(levelId) {
   if (state.session && state.session.level.id === levelId) return true;
 
+  const unit=courseRange(levelId);
+  if(unit){
+    assignment=unit.id;
+    state.session=new QuizSession(unit,{sequence:true,settings:{...state.settings,answerMode:'fretboard'},progress:state.progress});
+    state.feedback=null;
+    state.sessionHash='#/quiz/'+unit.id;
+    return true;
+  }
   if (levelId === FOCUS_LEVEL_ID) {
     const focus = buildFocus();
     if (!focus) {
@@ -1103,9 +1112,9 @@ function renderQuiz() {
   }).join('');
   const showString = card.displayString;
   const isRetryCard = feedback ? !feedback.firstAttempt : card.isRetry;
-  const prompt = state.settings.answerMode === 'fretboard'
+  const prompt = state.session.settings.answerMode === 'fretboard'
     ? '在指板上找到这个音'
-    : state.settings.answerMode === 'solfege'
+    : state.session.settings.answerMode === 'solfege'
       ? '这个音的唱名是？'
       : '这个音的音名是？';
 
@@ -1114,7 +1123,7 @@ function renderQuiz() {
   const reveal = '<button class="btn quiz-reveal" data-action="reveal">直接看答案</button>';
   const context = showString ? `指定 ${CIRCLED_NUMBERS[card.note.string]} 弦` : level.rangeLabel||range;
   renderAppBar({
-    title: state.settings.answerMode==='fretboard'?'指板答题':state.settings.answerMode==='name'?'音名答题':'唱名答题',
+    title: state.session.settings.answerMode==='fretboard'?'指板答题':state.session.settings.answerMode==='name'?'音名答题':'唱名答题',
     actions: `<span class="quiz-count">${count}</span>`,
     back: true,
   });
@@ -1128,7 +1137,7 @@ function renderQuiz() {
 
   const view = $('#view');
   view.innerHTML = `
-    <div class="screen quiz-screen">
+    <div class="screen quiz-screen${courseRange(level.id)?" course148":""}">
       <div class="range140"><strong>${esc(session.focus?level.shortTitle:courses(false).find(c=>c.id===level.id)?.title||level.shortTitle)}</strong><span>${context}</span></div>
       <div class="quiz-progress">
         <div class="progress-track" role="progressbar" aria-label="本组进度" aria-valuemin="0" aria-valuemax="${session.total}" aria-valuenow="${session.firstAttempts}">
@@ -1162,7 +1171,7 @@ function renderQuiz() {
         strings: STRINGS,
         disabled: true,
         targetPositions: accepted,
-        wrongPosition: state.settings.answerMode === 'fretboard' && feedback.selection
+        wrongPosition: state.session.settings.answerMode === 'fretboard' && feedback.selection
           ? feedback.selection
           : null,
         hintString: showString ? card.note.string : null,
@@ -1172,7 +1181,7 @@ function renderQuiz() {
     }
     setLiveFeedback(feedback);
   } else {
-    if (state.settings.answerMode === 'fretboard') {
+    if (state.session.settings.answerMode === 'fretboard') {
       const boardHost = $('#quiz-board');
       if (boardHost) {
         drawBoard(boardHost, {
@@ -1190,7 +1199,7 @@ function renderQuiz() {
 }
 
 function renderAnswerArea(card, level) {
-  if (state.settings.answerMode === 'fretboard') {
+  if (state.session.settings.answerMode === 'fretboard') {
     return `
       <div class="fingerboard-card">
         ${level.frets.length > 9 ? '<div class="fb-caption">0–12 品 · 左右滑动</div>' : ''}
@@ -1200,10 +1209,10 @@ function renderAnswerArea(card, level) {
 
   const choices = card.hint?.choices || pitchClassChoices(level.naturalsOnly, state.settings.accidentalStyle);
   const buttons = choices.map((choice) => {
-    const label = state.settings.answerMode === 'solfege' ? choice.solfege : choice.label;
-    return `<button class="answer-btn ${state.settings.answerMode === 'solfege' ? 'answer-btn--solfege' : ''}"
+    const label = state.session.settings.answerMode === 'solfege' ? choice.solfege : choice.label;
+    return `<button class="answer-btn ${state.session.settings.answerMode === 'solfege' ? 'answer-btn--solfege' : ''}"
       data-action="answer" data-value="${choice.pitchClass}"
-      aria-label="${state.settings.answerMode === 'solfege' ? '唱名' : '音名'} ${esc(label)}">${esc(label)}</button>`;
+      aria-label="${state.session.settings.answerMode === 'solfege' ? '唱名' : '音名'} ${esc(label)}">${esc(label)}</button>`;
   }).join('');
   return `<div class="answer-grid">${buttons}</div>`;
 }
@@ -1225,7 +1234,7 @@ function renderFeedback(feedback) {
   }
 
   let selectionNote = '';
-  if (!feedback.correct && state.settings.answerMode === 'fretboard' && feedback.selection) {
+  if (!feedback.correct && state.session.settings.answerMode === 'fretboard' && feedback.selection) {
     const selected = feedback.selection;
     selectionNote = `<div class="feedback__retry">你点了 ${CIRCLED_NUMBERS[selected.string]}弦${selected.fret === 0 ? '空弦' : `${selected.fret}品`}${card.displayString ? ` · 指定 ${CIRCLED_NUMBERS[card.note.string]} 弦` : ''}</div>`;
   }
@@ -1279,7 +1288,8 @@ function setLiveFeedback(feedback) {
 }
 
 function retryHint(card, level, selection) {
-  if (state.settings.answerMode === 'fretboard') {
+  if (state.session.settings.answerMode === 'fretboard') {
+    if(courseRange(level.id))return {text:level.rangeLabel+'，再选一次'};
     return { text: (card.note.string <= 3 ? '在1到3弦里面找' : '在4到6弦里面找') + '，再选一次' };
   }
   const all = pitchClassChoices(level.naturalsOnly, state.settings.accidentalStyle);
@@ -1288,14 +1298,14 @@ function retryHint(card, level, selection) {
   const ids = [answer];
   while (ids.length < 3) ids.push(rest.splice(Math.floor(Math.random() * rest.length), 1)[0].pitchClass);
   const choices = all.filter(c => ids.includes(c.pitchClass));
-  const labels = choices.map(c => state.settings.answerMode === 'solfege' ? c.solfege : c.label);
+  const labels = choices.map(c => state.session.settings.answerMode === 'solfege' ? c.solfege : c.label);
   return { choices, text: `在 ${labels.join('、')} 里面想想，再选一次` };
 }
 
 function handleAnswer(selection) {
   if (!state.session?.current || state.feedback) return;
   const { current: card, level } = state.session;
-  const correct = state.settings.answerMode === 'fretboard'
+  const correct = state.session.settings.answerMode === 'fretboard'
     ? checkFingerboardAnswer(card, level, selection)
     : selection === card.note.pitch.pitchClass;
   if (selection !== null && !correct && !card.hint) {
@@ -1322,7 +1332,7 @@ function handleAnswer(selection) {
   recordNoteAnswer(state.progress, card.note.pitchKey, outcome.correct, at, outcome);
 
   // 指板题额外记录「位置」维度：同音异位是两次不同的练习。
-  if (state.settings.answerMode === 'fretboard') {
+  if (state.session.settings.answerMode === 'fretboard') {
     const clickedString = selection && Number.isInteger(selection.string)
       ? selection.string
       : card.note.string;
@@ -1556,7 +1566,7 @@ function renderResult() {
       </div></details>
       <div class="finishActions">
         <button data-action="${summary.focus?'start-focus':'start-level'}" data-level="${level.id}">继续练习</button>
-        <button data-action="navigate" data-route="${summary.focus?'#/mistakes':'#/'}">${summary.focus?'返回错题本':'返回首页'}</button>
+        <button data-action="navigate" data-route="${summary.focus?'#/mistakes':'#/'}">${courseRange(level.id)?'返回曲谱库':summary.focus?'返回错题本':'返回首页'}</button>
       </div>
     </div>`;
   const {first,final}=result.receiptCounts;
@@ -1660,7 +1670,7 @@ function render({ scrollToTop = false, preserveScroll = false, focusView = false
     renderHome();
   }
 
-  if(assignment && ['result','duet','quiz'].includes(route.name)){
+  if(assignment && !courseRange(assignment) && ['result','duet','quiz'].includes(route.name)){
     const info=document.createElement('small');
     info.textContent='临时练习 · 不改变进度';
     $('#view').prepend(info);
@@ -1793,9 +1803,11 @@ async function leavePractice(target, popped=false) {
     });
     if(!ok)return;
   }
+  const unit=courseRange(q?.level.id);
   state.duet=null;
   state.session=null;
   state.sessionHash=null;
+  if(unit)return location.replace('./listen/?song=library');
   state.feedback=null;
   navigate(dest,{replace:true});
 }
@@ -1827,6 +1839,7 @@ async function updateSetting(key, value) {
 }
 
 function handleBack() {
+  if(state.route.name==='result'&&courseRange(assignment))return location.replace('./listen/?song=library');
   if(state.route.name==='quiz')return leavePractice();
   navigate(state.route.name==='result' && state.lastResult?.summary.focus?'#/mistakes':'#/',{replace:true});
 }
@@ -1873,6 +1886,7 @@ function onClick(event) {
   if (action === 'reveal') return handleAnswer(null);
   if (action === 'navigate') {
     if (state.route.name === 'quiz') return leavePractice(target.dataset.route);
+    if(state.route.name==='result'&&courseRange(assignment))return handleBack();
     if (state.route.name === 'result') return navigate(target.dataset.route || '#/',{replace:true});
     navigate(target.dataset.route || '#/', { scrollToTop: true });
     return;
@@ -1882,6 +1896,7 @@ function onClick(event) {
     return;
   }
   if (action === 'start-level') {
+    if(courseRange(target.dataset.level))return navigate('#/quiz/'+target.dataset.level,{replace:true});
     startLevel(target.dataset.level);
     return;
   }

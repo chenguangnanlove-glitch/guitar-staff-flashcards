@@ -1,10 +1,11 @@
 import {makeNote} from '../js/music.js';
 
 // Two digits = string/fret. Durations in quarter beats. ~ continues a tie.
-export function piece(id,title,subtitle,bpm,hands,score,meter='4/4'){
+export function piece(id,title,subtitle,bpm,hands,score,meter='4/4',pickup=0){
   const notes=[],offsets=[0];
   let prior,stroke=0;
-  const bars=score.split('|').map((bar,k)=>{
+  const measures=score.split('|'),full=Number(meter.split('/')[0]);
+  const bars=measures.map((bar,k)=>{
     const events=bar.trim().split(/ +/).map((token,i)=>{
       const [code,length='1']=token.replace(/^~/,'').split(':');
       const beats=Number(length),tie=token.startsWith('~');
@@ -23,11 +24,12 @@ export function piece(id,title,subtitle,bpm,hands,score,meter='4/4'){
       }
       return {...prior,beats,tie,attack:notes.length-1};
     });
-    if(events.reduce((n,e)=>n+e.beats,0)!==Number(meter.split('/')[0]))throw Error(id+' bar '+(k+1));
+    const expected=pickup&&k===0?pickup:pickup&&k===measures.length-1?full-pickup:full;
+    if(events.reduce((n,e)=>n+e.beats,0)!==expected)throw Error(id+' bar '+(k+1));
     offsets.push(notes.length);
     return events;
   });
-  return {id,title,subtitle,bpm,bars,meter,notes,offsets};
+  return {id,title,subtitle,bpm,bars,meter,notes,offsets,pickup};
 }
 
 export const unitOne=['10','11','13','20','21','23'].map(s=>makeNote(+s[0],+s[1]));
@@ -48,5 +50,11 @@ export const book=[
     '10 23 21 23|10 10 10:2|23 23 23:2|10 10 10:2|10 23 21 23|10 10 10 21|23 23 10 23|21:2 ~21:2'),
   piece('bee','小蜜蜂','两弦 · 全音符',76,'im',
     '13 10 10:2|11 23 23:2|21 23 10 11|13 13 13:2|13 10 10 10|11 23 23 23|21 10 13 13|10:4|'+
-    '23 23 23 23|23 10 11:2|10 10 10 10|10 11 13:2|13 10 10:2|11 23 23:2|21 10 13 13|21:4')
+    '23 23 23 23|23 10 11:2|10 10 10 10|10 11 13:2|13 10 10:2|11 23 23:2|21 10 13 13|21:4'),
+  // The Everyday Song Book (1922), no. 16, birthday underlay, A-flat to C.
+  // https://commons.wikimedia.org/wiki/File:The_Everyday_Song_Book_-_1922_-_Good_Morning.png
+  // The two eighths on each two-syllable pickup are separately articulated.
+  piece('birthday','生日快乐','三拍子 · 弱起',52,'im',
+    '30:0.5 30:0.5|32 30 21|20:2 30:0.5 30:0.5|32 30 23|21:2 30:0.5 30:0.5|'+
+    '13 10 21|20 32 11:0.5 11:0.5|10 21 23|21:2','3/4',1)
 ];
