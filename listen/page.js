@@ -237,7 +237,7 @@ board.oncancel=e=>{e.preventDefault();dismissBoard();};
 
 function draw(){
   const label=document.createElement('span');
-  label.textContent='第 '+(prior.total+index+1)+(fixed?' / 10 题':sequence?' 题 · ∞':' 题');
+  label.textContent='第 '+(prior.total+index+1)+(fixed?' / '+questions.length+' 题':sequence?' 题 · ∞':' 题');
   document.querySelector('.progress').hidden=sequence&&!fixed;
   byId('rangeLabel').textContent='答对 '+correct;
   closeBoard();
@@ -245,7 +245,7 @@ function draw(){
   byId('suggest').disabled=false;
   byId('counter').replaceChildren(label);
   document.querySelectorAll('.progress span').forEach((segment,k)=>{
-    segment.className=k<index%10?'done':k===index%10?'now':'';
+    segment.className=k<index%(fixed?questions.length:10)?'done':k===index%(fixed?questions.length:10)?'now':'';
   });
   staffWindow();
   snapshot.textContent='';
@@ -270,7 +270,7 @@ function advance(){
   if(current().skipped||current().events.some(e=>e.valid&&!e.right))mistakes.add((duo?.label||targetName)(current().note));
   const justSkipped=current().skipped;
   index++;
-  if(fixed && index===10){finish();return;}
+  if(fixed && index===questions.length){finish();return;}
   if(index%10===0)saveCompleted();
   if(!fixed && index>=questions.length-2){
     const next=newBatch();
@@ -531,7 +531,7 @@ if(lab){
 }
 const selected=routes.find(r=>r.id===params.get('level'));
 if(unit){
-  choose({strings:unit.strings,frets:unit.frets,mode:'natural'});
+  choose({strings:unit.strings,frets:unit.frets,mode:'natural',fullRange:unit.fullRange});
 }else if(!duo && params.get('level')==='free' && !params.has('strings')){
   choose({mode:'all'});byId('scope').open=true;
 }else if(selected)choose(selected.config,selected);
@@ -546,6 +546,7 @@ if(!unit&&!duo && location.hash==='#review'){
 }
 function prepareQuestion(){
   questions=newBatch();
+  if(unit?.fullRange)document.querySelector('.progress').replaceChildren(...questions.map(()=>document.createElement('span')));
   document.body.classList.add('paper');
   byId('intro').hidden=true;
   byId('play').hidden=false;

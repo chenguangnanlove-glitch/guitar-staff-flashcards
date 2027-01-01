@@ -129,7 +129,7 @@ export function createDeck(level, {
   pool = null,
 } = {}) {
   const groups = buildPitchGroups(level, { settings, progress, now, pool });
-  const size = Math.min(GROUP_TARGET_SIZE, groups.length);
+  const size = level.fullRange ? groups.length : Math.min(GROUP_TARGET_SIZE, groups.length);
 
   // 1) 到期（含从未练过）的音优先；2) 不够时从还没到期里按权重补。
   const dueGroups = groups.filter((group) => group.isDue);

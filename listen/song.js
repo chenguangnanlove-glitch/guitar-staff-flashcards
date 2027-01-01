@@ -56,11 +56,14 @@ function engrave(host,song,preview=false,lineMode=false){
     if(!k||(lineMode&&k%2===0))stave.addTimeSignature(song.meter);
     if(k===song.bars.length-1)stave.setEndBarType(V.Barline.type.END);
     stave.setContext(ctx).draw();
-    const notes=bar.map(f=>{
+    // Leave space for the left-hand digit following an isolated eighth flag.
+    const inset=i=>bar[i-2]?.beats===1.5&&bar[i-1]?.beats===.5?14:0;
+    const notes=bar.map((f,i)=>{
       const dotted=[.75,1.5,3].includes(f.beats);
       const base={0.5:'8',1:'q',2:'h',4:'w'}[dotted?f.beats/1.5:f.beats];
       const n=new V.StaveNote({keys:[f.rest?'b/4':f.pitch.vexKey],
         duration:base+(dotted?'d':'')+(f.rest?'r':''),autoStem:true});
+      if(inset(i))n.setXShift(inset(i));
       if(f.fermata)n.addModifier(new V.Articulation('a@a').setPosition(V.Modifier.Position.ABOVE),0);
       if(dotted)V.Dot.buildAndAttach([n]);
       return n;
@@ -86,7 +89,7 @@ function engrave(host,song,preview=false,lineMode=false){
       role:'button','aria-label':measureLabel(song,k)});
     svg.prepend(box);
     notes.forEach((n,i)=>{
-      const x=n.getAbsoluteX()+6,top=stave.getYForLine(0);
+      const x=n.getAbsoluteX()+6+inset(i),top=stave.getYForLine(0);
       const node=n.getSVGElement();
       const {attack,tie,rest}=bar[i];
       const point={node,x,top,row:Math.floor(k/2),bottom:n.getYs()[0]+12,attack};
@@ -152,7 +155,8 @@ export function openBook(id,{toggle,stop,orientation}){
     const chapters=[
       {title:'第一单元 · 一、二弦',pieces:pieces('bell','mary','bee')},
       {title:'第二单元 · 上三弦',pieces:pieces('dawn','hop','birthday')},
-      {title:'其他练习曲',pieces:pieces('bear','brook')}
+      {title:'第三单元 · 一至五弦',pieces:pieces('joy','tigers','star')},
+      {title:'第四单元 · 全六弦',pieces:pieces('bear','brook','sakura')}
     ];
     for(const chapter of chapters){
       if(!chapter.pieces.length)continue;
@@ -486,7 +490,7 @@ function practiceMenu(header,main){
   header.insertAdjacentHTML('beforeend',`<button id="handSettings" aria-label="单元音位练习" aria-haspopup="dialog">${controlIcon('board')}</button>`);
   main.insertAdjacentHTML('beforeend',`<dialog id="handSheet" aria-labelledby="practiceTitle">
     <div class="sheetTop"><strong id="practiceTitle">音位练习</strong><button id="close146" aria-label="关闭" autofocus><svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg></button></div>
-    <section><h2>选择单元</h2>${['unit1','unit2'].map(courseRange).map(u=>`<button class="range148" value="${u.id}">${u.title}<small>${u.rangeLabel}</small></button>`).join('')}</section>
+    <section><h2>选择单元</h2>${['unit1','unit2','unit3','unit4'].map(courseRange).map(u=>`<button class="range148" value="${u.id}">${u.title}<small>${u.rangeLabel}</small></button>`).join('')}</section>
     <section><h2>练习方式</h2><a id="tap148">${controlIcon('board')}指板答题</a><a id="play148">${controlIcon('mic')}真琴弹奏</a></section>
   </dialog>`);
   const dialog=main.querySelector('dialog#handSheet');

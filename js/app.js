@@ -97,7 +97,7 @@ const ICONS = {
   share: controlGlyph('share'),
 };
 
-const APP_VERSION = '1.4.8';
+const APP_VERSION = '1.5.0';
 const SHARE_SITE_URL = 'https://guitar-staff-flashcards.pages.dev/';
 
 /* ---------- 状态 ---------- */

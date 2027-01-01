@@ -338,6 +338,10 @@ function formatPercent(value) {
 
 // Isolated course ranges shared by the regular quiz and listening screens.
 function courseRange(id) {
+  if(id==='unit4')return {id,title:'第四单元',shortTitle:'第四单元',strings:[1,2,3,4,5,6],
+    frets:[0,1,2,3],naturalsOnly:true,stringHint:0,rangeLabel:'①–⑥ 弦 · 17 个音位',fullRange:true};
+  if(id==='unit3')return {id,title:'第三单元',shortTitle:'第三单元',strings:[1,2,3,4,5],
+    frets:[0,1,2,3],naturalsOnly:true,stringHint:0,rangeLabel:'①–⑤ 弦 · 14 个音位',fullRange:true};
   if(id!=='unit1' && id!=='unit2')return null;
   const first=id==='unit1';
   const title=first?'第一单元':'第二单元';
@@ -1582,7 +1586,7 @@ function createDeck(level, {
   pool = null,
 } = {}) {
   const groups = buildPitchGroups(level, { settings, progress, now, pool });
-  const size = Math.min(GROUP_TARGET_SIZE, groups.length);
+  const size = level.fullRange ? groups.length : Math.min(GROUP_TARGET_SIZE, groups.length);
 
   // 1) 到期（含从未练过）的音优先；2) 不够时从还没到期里按权重补。
   const dueGroups = groups.filter((group) => group.isDue);
@@ -3112,7 +3116,7 @@ const ICONS = {
   share: controlGlyph('share'),
 };
 
-const APP_VERSION = '1.4.8';
+const APP_VERSION = '1.5.0';
 const SHARE_SITE_URL = 'https://guitar-staff-flashcards.pages.dev/';
 
 /* ---------- 状态 ---------- */

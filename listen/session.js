@@ -12,11 +12,11 @@ export function pool({range='mixed',strings=groups[range],frets=[0,1,2,3],mode='
 export function deck(range='mixed'){
   const notes=pool(typeof range==='string'?{range}:range);
   if(!notes.length)return [];
-  const order=[];
-  while(order.length<10){
+  const order=[],target=range.fullRange?notes.length:10;
+  while(order.length<target){
     let bag=[...notes];
     // Balance the six-string set, never repeat before exhausting a small pool.
-    if(notes.length>10){
+    if(notes.length>target){
       const take=part=>{
         while(part.length>5)part.splice(Math.floor(Math.random()*part.length),1);
         return part;
@@ -24,7 +24,7 @@ export function deck(range='mixed'){
       const subset=[...take(notes.filter(n=>n.string<=3)),...take(notes.filter(n=>n.string>=4))];
       if(subset.length===10)bag=subset;
     }
-    while(bag.length && order.length<10){
+    while(bag.length && order.length<target){
       let k=Math.floor(Math.random()*bag.length);
       if(bag[k]===order.at(-1))k=(k+1)%bag.length;
       order.push(bag.splice(k,1)[0]);

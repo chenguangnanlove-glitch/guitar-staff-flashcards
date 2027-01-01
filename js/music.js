@@ -330,6 +330,10 @@ export function formatPercent(value) {
 
 // Isolated course ranges shared by the regular quiz and listening screens.
 export function courseRange(id) {
+  if(id==='unit4')return {id,title:'第四单元',shortTitle:'第四单元',strings:[1,2,3,4,5,6],
+    frets:[0,1,2,3],naturalsOnly:true,stringHint:0,rangeLabel:'①–⑥ 弦 · 17 个音位',fullRange:true};
+  if(id==='unit3')return {id,title:'第三单元',shortTitle:'第三单元',strings:[1,2,3,4,5],
+    frets:[0,1,2,3],naturalsOnly:true,stringHint:0,rangeLabel:'①–⑤ 弦 · 14 个音位',fullRange:true};
   if(id!=='unit1' && id!=='unit2')return null;
   const first=id==='unit1';
   const title=first?'第一单元':'第二单元';
