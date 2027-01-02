@@ -41,7 +41,7 @@ test('manifest 字段与图标文件完整', () => {
     assert.ok(readFileSync(resolve(ROOT,entry),'utf8').includes('name="theme-color" content="#faf7ef"'));
   }
   for(const icon of [...manifest.icons,...manifest.shortcuts.flatMap(x=>x.icons||[])]){
-    assert.ok(icon.src.startsWith('./icons/paper131-'));
+    assert.ok(icon.src.startsWith('./icons/paper152-'));
   }
   assert.ok(manifest.icons.some((icon) => icon.sizes === '192x192'));
   assert.ok(manifest.icons.some((icon) => icon.sizes === '512x512'));
@@ -144,7 +144,7 @@ test('Service Worker 能安装、命中导航缓存并清理旧缓存', async ()
   assert.ok(requests.length > 10);
   assert.ok(requests.some((url) => url.endsWith('/vendor/vexflow.js')));
   assert.ok(requests.some((url) => url.endsWith('/js/app.js')));
-  assert.ok(requests.some((url) => url.endsWith('/icons/paper131-512.png')));
+  assert.ok(requests.some((url) => url.endsWith('/icons/paper152-512.png')));
 
   let navigationPromise;
   listeners.fetch({
@@ -177,7 +177,7 @@ test('Service Worker 的缓存清单覆盖全部应用脚本与图标', () => {
   assert.ok(sw.includes('./css/styles.css'));
   assert.ok(sw.includes('./vendor/vexflow.js'));
   // Legacy files remain available to installations which still use the old manifest.
-  for (const icon of readdirSync(resolve(ROOT, 'icons')).filter(name=>name.startsWith('paper131-'))) {
+  for (const icon of readdirSync(resolve(ROOT, 'icons')).filter(name=>name.startsWith('paper152-'))) {
     assert.ok(sw.includes(`./icons/${icon}`), `预缓存包含 icons/${icon}`);
   }
 });

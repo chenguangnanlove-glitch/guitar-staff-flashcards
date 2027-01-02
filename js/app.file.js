@@ -3242,7 +3242,7 @@ const ICONS = {
   share: controlGlyph('share'),
 };
 
-const APP_VERSION = '1.5.1';
+const APP_VERSION = '1.5.2';
 const SHARE_SITE_URL = 'https://guitar-staff-flashcards.pages.dev/';
 
 /* ---------- 状态 ---------- */
@@ -3281,7 +3281,7 @@ function esc(value) {
 }
 
 function icon(name) {
-  if (name === 'logo') return '<img class="page-logo" alt="" src="./icons/paper131-192.png">';
+  if (name === 'logo') return '<img class="page-logo" alt="" src="./icons/paper152-192.png">';
   return `<svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor">${ICONS[name] || ''}</svg>`;
 }
 
@@ -3373,7 +3373,7 @@ function renderAppBar({ title, subtitle = '', back = false, actions = '' }) {
     <div class="app-bar__inner">
       ${back
         ? `<button class="icon-btn" data-action="back" aria-label="返回">${icon('back')}</button>`
-        : `<div class="brand-mark" aria-hidden="true"><img width="38" height="38" src="./icons/paper131-192.png" alt=""></div>`}
+        : `<div class="brand-mark" aria-hidden="true"><img width="38" height="38" src="./icons/paper152-192.png" alt=""></div>`}
       <div class="app-bar__titles">
         <h1 class="app-bar__title">${esc(title)}</h1>
         ${subtitle ? `<p class="app-bar__subtitle">${esc(subtitle)}</p>` : ''}
@@ -5348,7 +5348,7 @@ function showGuide() {
   }
   function page(i) {
     const [title, text, hint] = pages[i];
-    dialog.innerHTML = `<div><header><img width="38" height="38" src="./icons/paper131-192.png" alt="">新手引导　${i+1} / 3<button id="skip">跳过</button></header>
+    dialog.innerHTML = `<div><header><img width="38" height="38" src="./icons/paper152-192.png" alt="">新手引导　${i+1} / 3<button id="skip">跳过</button></header>
       <section aria-hidden="true">${repeat(3,k=>`<i class="${k<=i?'done':''}"></i>`)}</section></div>
       <div><h2 id="guide-title" tabindex="-1">${title}</h2><p>${text}</p></div>
       <div><article><footer role="status" aria-atomic="true"></footer></article><aside>${hint}</aside></div>

@@ -1,5 +1,5 @@
 /* 吉他五线谱闪卡 — 离线缓存。版本变化时更新 CACHE_NAME。 */
-const CACHE_NAME = 'guitar-staff-flashcards-v1.5.1-course';
+const CACHE_NAME = 'guitar-staff-flashcards-v1.5.2-course';
 const APP_SHELL = [
   './',
   './index.html',
@@ -38,13 +38,13 @@ const APP_SHELL = [
   './js/pwa.js',
   './vendor/vexflow.js',
   './favicon.ico',
-  './icons/paper131-192.png',
-  './icons/paper131-512.png',
-  './icons/paper131-maskable-512.png',
-  './icons/paper131-apple-touch-icon.png',
-  './icons/paper131-favicon-32.png',
-  './icons/paper131-favicon-16.png',
-  './icons/paper131-favicon.ico',
+  './icons/paper152-192.png',
+  './icons/paper152-512.png',
+  './icons/paper152-maskable-512.png',
+  './icons/paper152-apple-touch-icon.png',
+  './icons/paper152-favicon-32.png',
+  './icons/paper152-favicon-16.png',
+  './icons/paper152-favicon.ico',
 ];
 
 self.addEventListener('install', (event) => {
