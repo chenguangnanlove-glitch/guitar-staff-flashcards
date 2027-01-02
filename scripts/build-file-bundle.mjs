@@ -17,6 +17,7 @@ const ORDER = [
   'levels.js',
   'classical.js',
   'classical-session.js',
+  '../listen/repertoire.js',
   'storage.js',
   'quiz.js',
   'staff.js',

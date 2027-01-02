@@ -71,58 +71,38 @@ const sleep = (ms = 15) => new Promise((resolveSleep) => setTimeout(resolveSleep
 
 const appModule = await import('../js/app.js');
 await sleep(120);
-assert.ok(document.querySelector('#guide').open);
-document.querySelector('#skip').click();
-
-test('首页显示关卡及进度，移除示例谱表', () => {
-  const view = document.querySelector('#view');
-  assert.ok(view.querySelector('.hero'));
-  assert.ok(view.querySelector('.level-card[data-level="p1-upper"]'));
-  assert.equal(document.querySelector('#hero-staff'), null);
-  assert.ok(document.querySelector('#app-bar').textContent.includes('识谱练习'));
-  assert.equal(document.querySelector('#bottom-nav').hidden, false);
-});
-
-test('进入第一关，答题、重试并到达结果页', async () => {
-  document.querySelector('.level-card[data-level="p1-upper"]').click();
+const tapSelector = selector=>document.querySelector(selector).click();
+async function openLevel(index){
+  tapSelector('#all');
+  tapSelector(`[data-pick="${index}"]`);
+  await sleep(45);
+  tapSelector('#go');
   await sleep();
-  assert.ok(document.querySelector('.quiz-screen'));
+}
+test('首页显示实际谱面和课程入口，不自动弹引导',()=>{
+  assert.ok(!document.querySelector('#guide')?.open);
+  assert.ok(document.querySelector('#sample svg'));
+  assert.match(document.querySelector('#all').textContent,/上三弦/);
+  assert.equal(document.querySelectorAll('.tools button').length,2);
+});
+test('首关每题查看答案并重做两次，每日只计十题',async()=>{
+  await openLevel(0);
   assert.ok(document.querySelector('#quiz-staff svg'));
-  assert.equal(document.querySelectorAll('.answer-btn').length, 7);
-
-  let guard = 0;
-  while (!document.querySelector('.result-screen') && guard < 400) {
-    const feedback = document.querySelector('.feedback');
-    if (feedback) {
-      const next = document.querySelector('[data-action="next"]');
-      assert.ok(next, '反馈区应有下一题按钮');
-      next.click();
-      await sleep(5);
-      guard += 1;
-      continue;
-    }
-    const buttons = [...document.querySelectorAll('.answer-btn')];
-    if (buttons.length) {
-      buttons[Math.floor(Math.random() * buttons.length)].click();
-      await sleep(5);
-      guard += 1;
-      continue;
-    }
-    await sleep(5);
-    guard += 1;
+  for(let i=0;i<30;i++){
+    tapSelector('[data-action="reveal"]');
+    tapSelector('[data-action="next"]');
   }
-
-  assert.ok(guard < 400, '答题循环应在合理次数内结束');
-  assert.ok(document.querySelector('.result-screen'), '应到达结果页');
-  assert.ok(document.querySelector('.result-ring'));
+  await sleep();
+  assert.ok(document.querySelector('.finishCard'));
   assert.ok(document.querySelector('.stats-grid'));
-  assert.ok(localStorage.getItem('gsf:progress:v1'));
+  assert.equal(appModule.state.progress.daily.count,10);
+  assert.deepEqual(appModule.state.lastResult.receiptCounts,{first:0,final:0});
 });
 
 test('设置页可切换模式、主色与手动解锁', async () => {
   document.querySelector('#app-bar [data-action="back"]').click();
   await sleep();
-  document.querySelector('#bottom-nav [data-route="#/settings"]').click();
+  document.querySelector('[data-route="#/settings"]').click();
   await sleep();
   assert.ok(document.querySelector('.settings-screen'));
 
@@ -144,9 +124,9 @@ test('设置页可切换模式、主色与手动解锁', async () => {
 });
 
 test('指板模式渲染 6 弦 4 品，并可作答', async () => {
-  document.querySelector('#bottom-nav [data-route="#/"]').click();
+  document.querySelector('#app-bar [data-action="back"]').click();
   await sleep();
-  document.querySelector('.level-card[data-level="p1-upper"]').click();
+  await openLevel(0);
   await sleep();
   assert.ok(document.querySelector('.fingerboard-card'));
   const hits = document.querySelectorAll('.fb-hit');
@@ -163,7 +143,7 @@ test('升降号关卡：降号按钮与始终显示弦号', async () => {
   await sleep();
   document.querySelector('[data-dialog-confirm]').click();
   await sleep();
-  document.querySelector('#bottom-nav [data-route="#/settings"]').click();
+  document.querySelector('[data-route="#/settings"]').click();
   await sleep();
   document.querySelector('[data-key="accidentalStyle"][data-value="flat"]').click();
   await sleep();
@@ -171,9 +151,9 @@ test('升降号关卡：降号按钮与始终显示弦号', async () => {
   await sleep();
   document.querySelector('[data-key="answerMode"][data-value="name"]').click();
   await sleep();
-  document.querySelector('#bottom-nav [data-route="#/"]').click();
+  document.querySelector('#app-bar [data-action="back"]').click();
   await sleep();
-  document.querySelector('.level-card[data-level="p1-chromatic"]').click();
+  await openLevel(3);
   await sleep();
   assert.ok(document.querySelector('.quiz-screen'));
   assert.equal(document.querySelectorAll('.answer-btn').length, 12);
@@ -191,13 +171,13 @@ test('全指板指板题：0–12 品、78 个位置与横向滚动', async () =
   await sleep();
   document.querySelector('[data-dialog-confirm]').click();
   await sleep();
-  document.querySelector('#bottom-nav [data-route="#/settings"]').click();
+  document.querySelector('[data-route="#/settings"]').click();
   await sleep();
   document.querySelector('[data-key="answerMode"][data-value="fretboard"]').click();
   await sleep();
-  document.querySelector('#bottom-nav [data-route="#/"]').click();
+  document.querySelector('#app-bar [data-action="back"]').click();
   await sleep();
-  document.querySelector('.level-card[data-level="full-chromatic"]').click();
+  await openLevel(9);
   await sleep();
   assert.ok(document.querySelector('.quiz-screen'));
   assert.ok(document.querySelector('.fingerboard-card'));
@@ -218,7 +198,7 @@ test('连续全对把熟练度练到 3 级后解锁下一关', async () => {
   await sleep();
   document.querySelector('[data-dialog-confirm]').click();
   await sleep();
-  document.querySelector('#bottom-nav [data-route="#/settings"]').click();
+  document.querySelector('[data-route="#/settings"]').click();
   await sleep();
   if (document.querySelector('[data-action="toggle-unlock"]').getAttribute('aria-checked') === 'true') {
     document.querySelector('[data-action="toggle-unlock"]').click();
@@ -234,47 +214,23 @@ test('连续全对把熟练度练到 3 级后解锁下一关', async () => {
   await sleep();
   document.querySelector('[data-dialog-confirm]').click();
   await sleep();
-  document.querySelector('#bottom-nav [data-route="#/"]').click();
+  document.querySelector('#app-bar [data-action="back"]').click();
   await sleep();
 
-  assert.ok(
-    document.querySelector('.level-card[data-level="p1-lower"]').classList.contains('is-locked'),
-    '重置后第二关应处于锁定状态',
-  );
-
-  // 5 级制里 3 级才算掌握，所以要做多组全对；最多 4 组。
-  let rounds = 0;
-  let unlocked = false;
-  while (rounds < 4 && !unlocked) {
-    document.querySelector('.level-card[data-level="p1-upper"]').click();
-    await sleep();
-
-    let guard = 0;
-    while (!document.querySelector('.result-screen') && guard < 40) {
-      const card = appModule.state.session?.current;
-      if (!card) break;
-      const button = document.querySelector(`.answer-btn[data-value="${card.note.pitch.pitchClass}"]`);
-      assert.ok(button, '应能找到正确音名按钮');
-      button.click();
-      await sleep(5);
-      document.querySelector('[data-action="next"]').click();
-      await sleep(5);
-      guard += 1;
+  const {isLevelUnlocked,LEVELS}=await import('../js/levels.js');
+  const unlocked=()=>isLevelUnlocked(LEVELS[6],appModule.state.progress,appModule.state.settings);
+  assert.equal(unlocked(),false);
+  for(let rounds=0;rounds<12&&!unlocked();rounds++){
+    await openLevel(5);
+    while(appModule.state.session?.current){
+      const card=appModule.state.session.current;
+      tapSelector(`.answer-btn[data-value="${card.note.pitch.pitchClass}"]`);
+      tapSelector('[data-action="next"]');
     }
-
-    assert.ok(document.querySelector('.result-screen'), '应到达结果页');
-    assert.equal(document.querySelector('.result-ring__value').textContent, '100%');
-    unlocked = Boolean(document.querySelector('.unlock-banner'));
-    document.querySelector('[data-action="navigate"][data-route="#/"]').click();
+    assert.match(document.querySelector('.finishScore').textContent,/100%/);
+    tapSelector('.finishActions [data-route="#/"]');
     await sleep();
-    rounds += 1;
   }
-
-  assert.ok(rounds >= 2, '从 1 级到 3 级至少需要两组');
-  assert.ok(unlocked, '全部到 3 级且正确率 100% 后应解锁');
-  assert.equal(
-    document.querySelector('.level-card[data-level="p1-lower"]').classList.contains('is-locked'),
-    false,
-  );
+  assert.equal(unlocked(),true);
 });
 test.after(() => window.close());

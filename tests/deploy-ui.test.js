@@ -4,7 +4,7 @@
  * 与 app-smoke 不同，这里把 location 设为 https://xxx.pages.dev/：
  * - 线上域名不应出现任何局域网/手机访问提示；
  * - 没有 Service Worker 时必须写「需联网访问」，不能承诺离线；
- * - 默认答题模式是唱名。
+ * - 默认答题模式是指板。
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -71,22 +71,22 @@ const sleep = (ms = 20) => new Promise((resolveSleep) => setTimeout(resolveSleep
 await import('../js/app.js');
 await sleep(150);
 
-test('生产域名：首页副标题用「唱名」，看谱弹奏作为独立入口', () => {
+test('生产域名：首页统一识谱，曲谱弹奏作为独立入口', () => {
   const subtitle = document.querySelector('.app-bar__subtitle').textContent;
-  assert.equal(subtitle, '读谱 · 唱名 · 找位置');
-  assert.equal(document.querySelector('.app-bar__title').textContent,'识谱练习');
-  assert.ok(!document.querySelector('.hero').textContent.includes('听音'));
+  assert.equal(subtitle, '看五线谱，找到吉他上的音。');
+  assert.equal(document.querySelector('.app-bar__title').textContent,'古典吉他识谱');
+  assert.ok(document.querySelector('#songBook').textContent==='曲谱弹奏');
 });
 
 test('生产域名：无记录时主按钮是「开始」', () => {
-  const start = document.querySelector('.hero [data-action="start-level"]');
+  const start = document.querySelector('#go');
   assert.ok(start);
   assert.match(start.textContent, /开始/);
   assert.ok(!start.textContent.includes('继续'));
 });
 
 test('生产域名：设置页隐藏所有局域网手机访问文案', async () => {
-  document.querySelector('#bottom-nav [data-route="#/settings"]').click();
+  document.querySelector('[data-route="#/settings"]').click();
   await sleep();
 
   const view = document.querySelector('#view');
@@ -98,24 +98,17 @@ test('生产域名：设置页隐藏所有局域网手机访问文案', async ()
   assert.ok(!text.includes('192.168'), '出现局域网 IP');
 });
 
-test('生产域名：默认答题模式是唱名', () => {
-  const selected = document.querySelector('[data-key="answerMode"].is-selected');
+test('生产域名：默认答题模式是指板', () => {
+  const selected = document.querySelector('[data-key="answerMode"][aria-pressed=true]');
   assert.ok(selected);
-  assert.equal(selected.dataset.value, 'solfege');
-  assert.match(selected.textContent, /唱名/);
+  assert.equal(selected.dataset.value, 'fretboard');
+  assert.match(selected.textContent, /指板/);
 });
 
 test('生产域名：没有 Service Worker 时关于页写「需联网访问」', () => {
-  const about = [...document.querySelectorAll('.settings-section')]
-    .find((section) => section.querySelector('.settings-section__title')?.textContent === '关于');
-  assert.ok(about, '找不到关于区块');
-
-  const chip = about.querySelector('.chip');
-  assert.match(chip.textContent, /需联网访问/);
-  assert.ok(!chip.textContent.includes('离线可用'));
-
-  const text = about.textContent;
-  assert.match(text, /当前需联网访问/);
+  const text=document.querySelector('#help').textContent;
+  assert.match(text,/需联网访问/);
+  assert.ok(!text.includes('离线可用'));
   assert.ok(!text.includes('应用已缓存到本机'));
 });
 test.after(() => window.close());

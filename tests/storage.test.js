@@ -186,3 +186,45 @@ test('旧偏好保留音名，新备份记忆抽屉、方向和参考图标注',
   const settings = {...old,homeMode:'duet',boardOrientation:'vertical',referenceLabel:'solfege'};
   assert.deepEqual(parseSnapshot(JSON.stringify(exportSnapshot(settings,{}))).settings,settings);
 });
+
+import {applySnapshot,clearAllData,resetProgress,todayPractice} from '../js/storage.js';
+test('本地日期跨天，每日目标独立于历史',()=>{
+  const p=normalizeProgress({});
+  todayPractice(p,new Date(2027,0,1,23,59)).count=8;
+  assert.equal(todayPractice(p,new Date(2027,0,2,0,1)).count,0);
+});
+test('备份覆盖曲谱与音色，拒绝未知字段，旧版保留，写入中断回滚',()=>{
+  const song='gsf:course:v1:bell',display='gsf:course:display:leftHand',tone='gsf:tone:v1';
+  const data=new Map([[song,'{"position":8}'],[display,'off'],[tone,'nylon'],['other','untouched']]);
+  let fail='';
+  globalThis.localStorage={
+    getItem(k){assert.notEqual(k,'other');return data.get(k)??null;},
+    setItem(k,v){if(fail===k)throw Error('quota');data.set(k,v);},
+    removeItem(k){data.delete(k);}
+  };
+  try{
+    const copy=exportSnapshot({answerMode:'solfege'},normalizeProgress({}));
+    assert.equal(copy.formatVersion,3);
+    assert.throws(()=>parseSnapshot({...copy,progress:{}}));
+    assert.deepEqual(copy.extras,Object.fromEntries([...data].slice(0,3)));
+    for(const [key,v] of [['other','x'],[song,'{"position":999}'],[tone,'unexpected'],[display,'true']]){
+      assert.throws(()=>parseSnapshot({...copy,extras:{[key]:v}}));
+    }
+    data.set(song,'{"position":2}');data.set(display,'on');
+    const prior=new Map(data);
+    fail=display;
+    assert.throws(()=>applySnapshot(parseSnapshot(copy)),/quota/);
+    assert.deepEqual(data,prior);
+    fail='';
+    applySnapshot(parseSnapshot({...copy,formatVersion:2,extras:undefined}));
+    assert.equal(data.get(display),'on');
+    assert.equal(data.get(song),'{"position":2}');
+    applySnapshot(parseSnapshot(JSON.stringify(copy)));
+    assert.equal(data.get(display),'off');
+    assert.equal(data.get(song),'{"position":8}');
+    resetProgress();
+    assert.equal(data.get(song),'{"position":8}');
+    clearAllData();
+    assert.deepEqual([...data],[['other','untouched']]);
+  }finally{delete globalThis.localStorage;}
+});

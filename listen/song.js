@@ -158,10 +158,13 @@ export function openBook(id,{toggle,stop,orientation}){
       {title:'第三单元 · 一至五弦',pieces:pieces('joy','tigers','star')},
       {title:'第四单元 · 全六弦',pieces:pieces('bear','brook','sakura')}
     ];
+    const browseKey='gsf:library-view';
+    let last;
+    try{last=JSON.parse(sessionStorage.getItem(browseKey));}catch{}
     for(const chapter of chapters){
       if(!chapter.pieces.length)continue;
       const group=document.createElement('details');
-      group.open=true;
+      group.open=last?.open?.[chapters.indexOf(chapter)]!==false;
       group.className='songChapter';
       group.innerHTML='<summary class="chapter141">'+chapter.title+'<small>'+chapter.pieces.length+'首</small><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>';
       main.append(group);
@@ -171,10 +174,22 @@ export function openBook(id,{toggle,stop,orientation}){
         link.className='piece141';
         link.href='?song='+entry.id;
         link.innerHTML='<div><b>'+entry.title+'</b><span>'+entry.subtitle+'</span></div><div class="excerpt141"></div><small>'+entry.meter+'　·　'+(entry.bars.length-(entry.pickup?1:0))+' 小节'+(hasCompleted(entry)?'　·　已弹完':position?'　·　已弹 '+position+' / '+total+' 音':'')+'</small>';
+        link.addEventListener('click',()=>{
+          try{sessionStorage.setItem(browseKey,JSON.stringify({song:entry.id,y:scrollY,
+            open:[...main.querySelectorAll('.songChapter')].map(el=>el.open)}));}catch{}
+        });
         group.append(link);
         engrave(link.querySelector('.excerpt141'),entry,true);
       }
     }
+    if(last)requestAnimationFrame(()=>{
+      const link=[...main.querySelectorAll('.piece141')].find(el=>el.search==='?song='+last.song);
+      if(!link)return;
+      scrollTo(0,Number(last.y)||0);
+      link.focus({preventScroll:true});
+      const rect=link.getBoundingClientRect();
+      if(rect.bottom<60||rect.top>innerHeight)link.scrollIntoView({block:'center'});
+    });
     return;
   }
   const notes=song.notes;

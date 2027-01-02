@@ -2343,10 +2343,10 @@ body.nav-hidden .snackbar.is-visible {
 .settings-screen summary { cursor:pointer; list-style:none; padding:16px 40px 16px 16px; position:relative; border-radius:17px; font-size:18px; }
 .settings-screen summary::-webkit-details-marker { display:none; }
 .settings-screen summary::after { content:''; position:absolute; right:20px; top:42%; width:9px; height:9px; border:solid var(--primary-strong); border-width:0 2px 2px 0; transform:rotate(45deg); }
-.settings-screen details[open] summary::after { transform:rotate(225deg); }
+.settings-screen details[open] > summary::after { transform:rotate(225deg); }
 .settings-screen summary small { display:block; margin-top:5px; color:var(--text-muted); font-size:14px; }
-.settings-screen details[open] summary { background:var(--primary-container); color:var(--primary-strong); }
-.settings-screen details[open] summary small { color:var(--on-primary-container); }
+.settings-screen details[open] > summary { background:var(--primary-container); color:var(--primary-strong); }
+.settings-screen details[open] > summary small { color:var(--on-primary-container); }
 .settings-screen details .settings-section { box-shadow:none; border:0; }
 .settings-screen details .settings-section + .settings-section { border-top:1px solid var(--outline); border-radius:0; }
 #help strong { display:block; margin-top:16px; }

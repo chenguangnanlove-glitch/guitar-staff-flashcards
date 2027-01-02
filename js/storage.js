@@ -1,3 +1,5 @@
+import {book} from '../listen/repertoire.js';
+import {toneBank} from './tones.js';
 import { DUET_KEYS, duetPool } from './classical.js';
 
 /**
@@ -62,9 +64,8 @@ let usingMemory = false;
 function backend() {
   try {
     if (typeof localStorage !== 'undefined') {
-      const probe = '__gsf_probe__';
-      localStorage.setItem(probe, '1');
-      localStorage.removeItem(probe);
+      // Quota failures must reach the transactional writer, not a memory fallback.
+      localStorage.getItem(STORAGE_KEYS.settings);
       return localStorage;
     }
     usingMemory = true;
@@ -397,9 +398,8 @@ export function saveDuetCompletion(classical, progress) {
 }
 
 export function resetProgress() {
-  backend().removeItem(CLASSICAL_STORE);
   const fresh = createProgress();
-  saveProgress(fresh);
+  writeBatch([[CLASSICAL_STORE,null,true],[STORAGE_KEYS.progress,fresh]]);
   return fresh;
 }
 
@@ -430,15 +430,39 @@ function normalizePlaying(raw,course=null){
 export function loadPlaying(){return normalizePlaying(readJSON(PLAYING_STORE,null));}
 export function savePlaying(value){return writeJSON(PLAYING_STORE,normalizePlaying(value));}
 
-export function clearAllData() {
-  try{backend().removeItem(PLAYING_STORE);}catch{}
-  try {
-    backend().removeItem(CLASSICAL_STORE);
-    backend().removeItem(STORAGE_KEYS.settings);
-    backend().removeItem(STORAGE_KEYS.progress);
-  } catch {
-    // 忽略：清理失败时仍然继续刷新界面
+// Never enumerate origin storage. Only known score IDs and preferences can cross devices.
+const courseKeys = new Map(book.map(song=>['gsf:course:v1:'+song.id,song.notes.length]));
+const displayKeys = ['leftHand','rightHand','noteName','string','fret','follow'].map(k=>'gsf:course:display:'+k);
+const extraKeys = [...courseKeys.keys(),...displayKeys,'gsf:tone:v1'];
+function checkedExtras(raw){
+  if(!raw||typeof raw!=='object'||Array.isArray(raw))throw Error('曲谱备份格式不正确');
+  const clean={};
+  for(const [key,value] of Object.entries(raw)){
+    if(!extraKeys.includes(key)||typeof value!=='string')throw Error('未知的备份字段');
+    if(courseKeys.has(key)){
+      const item=JSON.parse(value);
+      if(!Number.isInteger(item?.position)||item.position<0||item.position>courseKeys.get(key)||
+        ('completed' in item && typeof item.completed!=='boolean')||
+        Object.keys(item).some(k=>!['position','completed'].includes(k)))throw Error('曲谱进度无效');
+      clean[key]=JSON.stringify(item);
+    }else{
+      if(displayKeys.includes(key)?!['on','off'].includes(value):!toneBank.some(t=>t.id===value))throw Error('显示或音色设置无效');
+      clean[key]=value;
+    }
   }
+  return clean;
+}
+function readExtras(){
+  const store=backend(),values={};
+  for(const key of extraKeys){
+    const value=store.getItem(key);
+    if(value!==null)values[key]=value;
+  }
+  return checkedExtras(values);
+}
+export function clearAllData() {
+  writeBatch([...extraKeys,PLAYING_STORE,CLASSICAL_STORE,STORAGE_KEYS.settings,STORAGE_KEYS.progress]
+    .map(key=>[key,null,true]));
 }
 
 /** 导出为可读 JSON，包含设置与进度，便于换设备或备份。 */
@@ -446,7 +470,8 @@ export function exportSnapshot(settings, progress) {
   return {
     app: 'guitar-staff-flashcards',
     format: 'gsf-backup',
-    formatVersion: 2,
+    formatVersion: 3,
+    extras: readExtras(),
     classical: loadClassical(),
     playing: loadPlaying(),
     exportedAt: new Date().toISOString(),
@@ -478,13 +503,20 @@ export function parseSnapshot(raw) {
     throw new Error('备份里缺少学习进度。');
   }
   const progress = normalizeProgress(data.progress);
-  if (data.formatVersion===2 || data.classical!==undefined) {
+  if(![undefined,1,2,3].includes(data.formatVersion))throw Error('不支持的备份版本');
+  if(data.formatVersion===3){
+    const sections=[data.settings,data.progress,data.progress.notes,data.progress.positions,data.progress.levels,data.progress.totals];
+    if(data.app!=='guitar-staff-flashcards'||!data.playing||!Array.isArray(data.progress.history)||
+      sections.some(v=>!v||typeof v!=='object'||Array.isArray(v)))throw Error('备份内容不完整');
+  }
+  if (data.formatVersion>=2 || data.classical!==undefined) {
     if (data.classical?.version!==1 || !data.classical.keys || !data.classical.pairs ||
         [data.classical.keys,data.classical.pairs].some(v=>typeof v!=='object'||Array.isArray(v))) {
       throw new Error('双音进度格式不正确，未覆盖本机数据。');
     }
   }
   return {
+    extras: data.formatVersion===3?checkedExtras(data.extras):null,
     playing: data.playing===undefined?null:parsePlaying(data.playing),
     classical: data.classical ? normalizeClassical(data.classical) : null,
     settings: data.settings ? normalizeSettings(data.settings) : null,
@@ -517,12 +549,19 @@ export function applySnapshot(snapshot) {
     const imported = todayPractice(snapshot.progress);
     imported.count = Math.max(prior.count,imported.count);
   }
-  const store = backend();
+  if(snapshot.extras)for(const [k,v] of Object.entries(checkedExtras(snapshot.extras)))writes.push([k,v,true]);
+  writeBatch(writes);
+  return snapshot;
+}
+
+function writeBatch(writes){
+  const store=backend();
   const originals = writes.map(([key])=>store.getItem(key));
   let done = 0;
   try {
-    for (const [key,value] of writes) {
-      store.setItem(key,JSON.stringify(value));
+    for (const [key,value,raw] of writes) {
+      if(raw && value===null)store.removeItem(key);
+      else store.setItem(key,raw?value:JSON.stringify(value));
       done++;
     }
   } catch (error) {
@@ -534,5 +573,4 @@ export function applySnapshot(snapshot) {
     }
     throw error;
   }
-  return snapshot;
 }

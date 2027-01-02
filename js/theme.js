@@ -58,7 +58,7 @@ export function applyTheme(hex) {
   const seed = parseHex(hex);
   const white = { r: 255, g: 255, b: 255 };
   const black = { r: 0, g: 0, b: 0 };
-  // Keep the chosen hue for tinted surfaces. Darken only unsafe accents.
+  // Keep the chosen hue on the teaching marker. Darken only unsafe accents.
   const primary = {...seed};
   for (let i=1; contrastRatio(luminance(primary),1)<5 && i<=100; i++) {
     Object.assign(primary,parseHex(mix(seed,black,i/100)));
@@ -73,14 +73,6 @@ export function applyTheme(hex) {
 
   const root = document.documentElement;
   root.style.setProperty('--treble', primaryHex==='#417661'?'#3c735e':primaryHex);
-  root.style.setProperty('--primary', primaryHex);
-  root.style.setProperty('--on-primary', onPrimary);
-  root.style.setProperty('--primary-container', container);
-  root.style.setProperty('--on-primary-container', containerText);
-  root.style.setProperty('--primary-soft', soft);
-  root.style.setProperty('--primary-outline', outline);
-  root.style.setProperty('--primary-strong', strong);
-  root.style.setProperty('--primary-rgb', `${primary.r}, ${primary.g}, ${primary.b}`);
 
   // The page and manifest own the browser chrome. Practice accents stay inside the app.
   return { primary: primaryHex, onPrimary, container, containerText, soft, outline, strong };

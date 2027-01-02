@@ -1,6 +1,6 @@
 import {courseRange} from '../js/music.js';
 import {duetRule,receipt,streak,duetLesson,playedDistance} from '../js/paper.js';
-import {loadProgress,loadClassical,saveProgress} from '../js/storage.js';
+import {loadProgress,loadClassical,saveProgress,todayPractice} from '../js/storage.js';
 import {DUET_KEYS,playingPairs} from '../js/classical.js';
 import {renderFingerboard} from '../js/fingerboard.js';
 import {ensureStaffFonts,drawSequence} from '../js/staff.js';
@@ -263,6 +263,7 @@ function advance(){
   timer=null;
   if(!temporary){
     const stats=loadProgress();
+    todayPractice(stats).count++;
     streak(stats,summaryOf([current()]).counts.first===1);
     saveProgress(stats);
   }
@@ -309,7 +310,7 @@ function finish(){
     document.querySelector('header strong').textContent='练习完成';
     byId('mic').hidden=true;
     const revisit=[...mistakes];
-    receipt(byId('results'),'识谱弹奏',rangeName,{
+    receipt(byId('results'),'真琴弹奏',rangeName,{
       first,total:prior.total+index,final:first+retry,
       note:!saved?'本机保存失败':revisit.length?'建议再练 · '+revisit.slice(0,2).join('、')+(revisit.length>2?' 等':''):''
     });

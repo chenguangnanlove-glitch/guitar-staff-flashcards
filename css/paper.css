@@ -426,3 +426,79 @@ body:has(#handSheet[open]){overflow:hidden}
  .course148 #quiz-staff svg{max-height:25svh}
  .course148 #quiz-board .fingerboard-svg{max-height:43svh}
 }
+
+/* Home pickers: visual size and touch target are independent. */
+body .desk .unified #typePick{background:none;border:0;box-shadow:none;padding:0;gap:5px;color:#746d60;font-size:13px}
+#typePick b{font-size:15px;color:#263332}
+body .desk .amount .switch140{width:114px;height:52px;position:relative;isolation:isolate;background:transparent}
+.amount .switch140:before{content:"";position:absolute;inset:8px 0;border-radius:12px;background:#f3f0e9;z-index:-1}
+body .desk .amount .switch140 button{font-size:13px;background:none;box-shadow:none;border:none;position:relative;min-height:44px}
+body .desk .amount button[aria-pressed=true]:before{content:"";position:absolute;inset:6px -1px;background:#fff0c5;border:1px solid #e7bc55;border-radius:10px;z-index:-1}
+body .desk .tools{gap:6px;align-items:center}
+body .desk .tools>*{min-height:64px;display:flex;flex-direction:column;gap:5px;justify-content:center;align-items:center;color:#736f65}
+body .desk .tools button{background:#fff;border:1px solid #e9e2d4;color:#263332;border-radius:14px}
+.tools button small{font-weight:600}
+body .desk .tools small{font-size:clamp(11px,3.34vw,13px)}
+body:has(.desk dialog[open]){overflow:hidden}
+#sheet.types151{position:fixed;inset:var(--anchor) var(--edge) auto auto;width:150px;margin:0;padding:6px;border:1px solid #eee7da;border-radius:16px;background:white;box-shadow:0 7px 28px #43351b26}
+#sheet.types151::backdrop{background:#271e090a}
+.types151 .line131{display:none}
+body #sheet.types151 #sheetItems button{height:46px;margin:0;padding:0 14px;border:none;font-size:16px}
+.types151 button[aria-pressed=false]{background:white;box-shadow:none}
+#sheet.ranges151[open]{display:flex;flex-direction:column;padding:0;width:min(100vw,520px);max-width:100vw;max-height:min(80dvh,636px);overflow:hidden}
+.ranges151 .line131{flex:none;height:70px;padding:0 15px 0 21px;font-size:20px;border-bottom:1px solid #e7dfd0}
+body #sheet #closeSheet{background:#eee9de;color:#263332;width:44px;font-size:23px;padding:0;border-radius:50%;border:0;box-shadow:none}
+.ranges151 #sheetItems{overflow:auto;overscroll-behavior:contain;padding:0 16px calc(20px + env(safe-area-inset-bottom))}
+.ranges151 summary{font-size:15px;color:#706755}
+body #sheet.ranges151 button[data-pick]{background:white;border:1px solid #eae4d8;padding:13px 14px;display:block;margin:6px 0 8px;font-size:16px;font-weight:600}
+body #sheet.ranges151 button[aria-pressed=true]{background:#fff0c5;border-color:#e7bc55}
+.ranges151 button small{display:block;font-size:12px;font-weight:400;margin-top:5px;color:#736a59}
+.ranges151 button svg{float:right;color:#92846a}
+
+body .settings-screen{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:6px clamp(0px,10vw - 23px,16px) 10px;margin:auto}
+body .settings-screen summary{min-height:54px;display:flex;align-items:center;font-weight:600;font-size:17px;padding:0 17px}
+body .settings-screen > details[open]>summary{border-radius:16px 16px 0 0;box-shadow:none;color:#263332}
+body .settings-screen details{box-shadow:none;border-radius:16px}
+body .settings-screen .install-app{height:51px;margin:0}
+.pref151{display:grid;grid-template-columns:78px minmax(0,1fr);align-items:center;padding:9px 13px;gap:6px;font-size:15px;font-weight:500}
+#visual .pref151{grid-template-columns:95px minmax(0,1fr)}
+.pref151>div{display:flex;gap:3px;background:#f6f3ed;padding:3px;border-radius:13px}
+.pref151 button{min-width:0;flex:1;min-height:44px;font-size:14px;font-weight:500;border:0;border-radius:10px;background:transparent;color:#665f54;padding:0}
+.pref151 button[aria-pressed=true]{background:#fff0c5;box-shadow:inset 0 0 0 1px #e7bc55;color:#263332;font-weight:600}
+#practice{padding-bottom:6px}
+body .settings-screen details details,.review151,#tone-bank,#professional>.switch-row{margin:0 16px;border:none;border-radius:0;border-top:1px solid #eee9df}
+body .settings-screen details details>summary,.review151,#professional>.switch-row{min-height:54px;display:flex;align-items:center;justify-content:space-between;padding:0 26px 0 0;background:none;font-size:15px;font-weight:500;color:inherit;text-decoration:none}
+body .settings-screen details details>summary:after{right:4px;width:7px;height:7px;border-color:#897d6a}
+body .settings-screen #reset151 summary,.review151 small{color:#746e63;font-size:14px}
+body .settings-screen details details section,.color151,#tone-bank{padding:10px 0 16px}
+#professional>.switch-row,.review151{padding-right:0}
+.backup151,.color151{display:flex;gap:10px;padding:6px 16px 17px}
+.color151{flex-wrap:wrap;align-items:center;padding-inline:0}
+.color151 label{display:flex;align-items:center;gap:6px;min-height:44px}
+.color151 input{width:44px;height:44px}
+.mark151{display:flex;align-items:center;gap:6px;font-size:14px;color:#746956}
+.mark151:before{content:'';width:14px;height:14px;background:var(--mark);border-radius:50%}
+.backup151 :is(button,label),body #tone-bank button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:46px;flex:1;border-radius:12px;background:#f7f4ee;border:1px solid #eae4d8;font-size:14px;font-weight:600;cursor:pointer}
+.backup151 button,body #tone-bank button{background:#fff0c5;border-color:#e7bc55}
+body #tone-bank button{flex:none}
+.backup151 svg{width:18px;height:18px}
+.backup151:has(input:focus-visible) label{outline:2px solid #976315}
+@media(max-height:740px) and (orientation:portrait){
+ body .quiz-screen:not(:has(.feedback)),body .duet-play{gap:5px}
+ body .quiz-screen .staff-card{padding-block:2px}
+ .range140{margin-bottom:0}
+ .duet-play .duet-lesson{padding-block:3px;line-height:1.4}
+ body .duet-play:has(.duet-lesson){gap:4px}
+ body #quiz-staff svg,body #duet-staff svg{max-height:clamp(100px,100svh - 502px,200px)}
+ body .duet-play:has(.duet-lesson) #duet-staff svg{max-height:clamp(96px,100svh - 540px,155px)}
+}
+:is(button,summary,a,select,label,input,[role=button],[role=switch],.fb-hit){-webkit-tap-highlight-color:transparent}
+:is(button,summary,a,select,label,[role=button]):focus-visible{outline:2px solid #976315;outline-offset:2px}
+:is(summary,a,select,label,.pref151 button,.backup151 button,#tone-bank button,.teacher button,.switch):active{background-color:#f5ead0}
+
+body .settings-screen>details[open] details:not([open])>summary{background:transparent;color:inherit;box-shadow:none}
+body .settings-screen>details details:not([open])>summary:after{transform:rotate(45deg)}
+body .settings-screen>details details:not([open])>summary:active{background:#f5ead0}
+body .desk .tools button:active,body .desk .amount button:active{filter:brightness(.94)}
+body .settings-screen #reset151:not([open])>summary{color:#746e63}
+body:has(.desk) .tools span svg{flex:none}
